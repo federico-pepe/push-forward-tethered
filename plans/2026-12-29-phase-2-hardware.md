@@ -18,7 +18,7 @@
 - Never pair or pick by a guess. Not clear: say so, and let the user choose by a flash.
 - The only SysEx we send is the mode switch: `F0 00 21 1D 01 01 0A 01 F7` (User), `... 00 F7` (Live). There is no function that sends other bytes to a Push.
 - Another program has the screen and User Mode is off: we send no light at all, not even "off".
-- In User Mode, pads are read and lit over the User port only. Buttons, encoders and touch come on both ports: count them once.
+- In User Mode, pads are read and lit over the User port only. For buttons, encoders and touch, our two measurements differ: on both ports (2026-08-20), or only on the port of the mode (2026-10-07). Take them from the port of the mode. This is correct in both cases.
 - After Live sets Live Mode: wait 3 seconds of quiet before asking for User Mode again. At most 3 requests in 30 seconds. An answer within milliseconds once made a Push hang (2026-10-03).
 - Port names we make: `PushForward Tethered` (out), `PushForward Tethered In` (in). They must never count as a Push.
 - No commit without the owner's word.
@@ -105,9 +105,9 @@ pub fn units() -> Result<Vec<MidiUnit>, MidiError>;      // MidiUnit { unit, mod
 ```
 
 Rules, in this order, as `groupPorts` in `internal/midi/ports.go`:
-1. A unit and role that is there twice on one side: `ambiguous`, no output, and no guess for any cable of that unit.
+1. A unit and role that is there twice on one side: `ambiguous`, no output. The other cables of that unit are paired only by rule 2, never by rule 3.
 2. Same full name on both sides: a pair.
-3. What is left of a unit: the first free input with the first free output, in the order of their own numbers. Windows counts the two sides apart.
+3. Only on Windows, where names have no words: what is left of a unit: the first free input with the first free output, in the order of their own numbers. Windows counts the two sides apart.
 
 `cable()` must not refuse `MIDIOUT4` and `MIDIOUT5`: another device can move the numbers. For outputs, only their order counts.
 
@@ -174,11 +174,11 @@ pub fn note_off(ch: u8, note: u8) -> Result<[u8; 3], MidiError>;
 pub fn cc(ch: u8, cc: u8, value: u8) -> Result<[u8; 3], MidiError>;
 ```
 
-On macOS and Linux, make a virtual port (`midir::os::unix`, only in `#[cfg(unix)]`). On Windows, attach to the first port whose name contains `name`, upper and lower case the same. Without a name: the first one that is no Push. `external` takes only a pair with the role `External`.
+On macOS and Linux, make a virtual port (`midir::os::unix`, only in `#[cfg(unix)]`). On Windows, attach to the port with this name, or else to the first one that contains it, upper and lower case the same. Without a name: `OUT` or `IN`, never another port. The first port on Windows is usually the Microsoft synth. `external` takes only a pair with the role `External`.
 
 - [ ] **Step 1: Write the failing tests:** channel 1 gives `90`, 16 gives `9F`, 0 and 17 are errors, data bytes keep only 7 bits (`note(1, 200, 255)` gives `90 48 7F`). `pick(names, wanted) -> Option<usize>` (plain function) never picks a name with `Ableton Push`, does pick `PushForward Tethered`, and finds `loopMIDI Port` for `loopmidi`.
 - [ ] **Step 2:** Run. Expected: does not compile.
-- [ ] **Step 3:** Implement. If nothing fits on Windows, the error says: "this system cannot make a MIDI port. Install loopMIDI and make one there".
+- [ ] **Step 3:** Implement. If nothing fits on Windows, the error says: which port is missing, and that loopMIDI can make it.
 - [ ] **Step 4:** Add a test for macOS and Linux, `#[ignore]` as it needs a MIDI system: open `In`, connect a second `midir` client to it, send `F8`, `FA`, `FC` and a note. All four arrive, in order. Run it on the Mac with `cargo test -p push-tether -- --ignored`.
 - [ ] **Step 5:** Run all tests. Expected: pass.
 
@@ -238,18 +238,18 @@ impl Surface {
     pub fn button(&mut self, cc: u8, colour: u8) -> Result<(), MidiError>;
     pub fn clear(&mut self);
     pub fn set_lights(&mut self, lights: Lights);
-    pub fn set_mode(&mut self, mode: Mode);            // which port lights: Live or User
+    pub fn mode(&self) -> Mode;                        // as the Push said it, or as its pads show it
     pub fn ask_for(&mut self, mode: Mode) -> Result<(), MidiError>;
 }
-pub fn flash_pads(output: &Named, colour: u8, time: Duration) -> Result<(), MidiError>;
+pub fn flash_pads(output: &Named, colour: u8, time: Duration, stop: &AtomicBool) -> Result<(), MidiError>;
 pub fn marker(canvas: &mut Canvas, label: &str, colour: Rgba, phase: u32);
 ```
 
-`Surface` listens on the Live and the User port. A plain function decides what goes on, so it can be tested: `passes(role, mode, &Event) -> bool`. Pads and expression pass from the port of the mode, everything else only from the Live port. With `NotOurs` and the mode Live, `pad`, `button`, `clear` and `Drop` send nothing. `ask_for` works in both cases.
+`Surface` listens on the Live and the User port. A plain function decides what goes on, so it can be tested: `passes(role, lead, mode, &Event) -> bool`. Pads pass from both ports, because the Push sends them on one only, and so they show the mode. The mode announcement passes only from the lead port: the Live port, or the User port if another program holds the Live port. Everything else passes from the port of the mode. With `NotOurs` and the mode Live, `pad`, `button`, `clear` and `Drop` send nothing. `ask_for` works in both cases.
 
 `flash_pads` opens one output alone, so it also works for an `ambiguous` pair, and leaves the pads dark. `marker` fills the screen in turns with the colour and black, label in the middle, at most 40 ASCII characters.
 
-- [ ] **Step 1: Write the failing tests:** a table for `passes` (pad from Live and User in both modes, a button from both ports passes once, the mode announcement passes once). `Surface` over a made-up output that records bytes: with `NotOurs`, open, `pad`, `clear` and drop record nothing. After `set_mode(User)`, `pad` goes to the User port. With `Ours`, drop darkens 64 pads and all `Model::lights`. `marker`: corner is the colour in phase 0 and black in phase 1, a label with 300 characters does not panic.
+- [ ] **Step 1: Write the failing tests:** a table for `passes` (pad from Live and User in both modes, a button from both ports passes once, the mode announcement passes once). `Surface` over a made-up output that records bytes: with `NotOurs`, open, `pad`, `clear` and drop record nothing. In User Mode, `pad` goes to the User port. With `Ours`, drop darkens 64 pads and all `Model::lights`. `marker`: corner is the colour in phase 0 and black in phase 1, a label with 300 characters does not panic.
 - [ ] **Step 2:** Run. Expected: fails.
 - [ ] **Step 3:** Implement. The outputs are behind a small private trait `Send3 { fn send(&mut self, bytes: &[u8]) -> Result<(), MidiError>; }`, for the tests.
 - [ ] **Step 4:** Run. Expected: pass.

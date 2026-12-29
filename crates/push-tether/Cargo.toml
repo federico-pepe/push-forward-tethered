@@ -5,6 +5,8 @@ edition = "2024"
 publish = false
 
 [dependencies]
-midir = "0.11.2"
+# coremidi_send_timestamped: else notes of our own port carry the time 0, and CoreMIDI does not take
+# that for "now" there. Live stayed silent (2026-12-29)
+midir = { version = "0.11.2", features = ["coremidi_send_timestamped"] }
 nusb = "0.2.11"
 push-draw.workspace = true

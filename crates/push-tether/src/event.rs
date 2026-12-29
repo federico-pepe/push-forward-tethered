@@ -1,6 +1,6 @@
 //! MIDI bytes of the Push as events.
 
-use crate::Model;
+use crate::{Mode, Model};
 
 /// Channels count from 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +32,8 @@ pub enum Event {
         kind: Expr,
         value: u16,
     },
+    /// The Push says which mode it is in now.
+    Mode(Mode),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +48,7 @@ pub fn decode(model: Model, bytes: &[u8]) -> Option<Event> {
     let (&status, data) = bytes.split_first()?;
     // before any mask: Active Sensing comes 37 times a second
     if status >= 0xF0 {
-        return None;
+        return Mode::read(bytes).map(Event::Mode);
     }
     let channel = (status & 0x0F) + 1;
     let first = *data.first()?;
@@ -173,6 +175,14 @@ mod tests {
                 pressed: true
             })
         );
+    }
+
+    #[test]
+    fn mode_is_the_only_sysex_we_read() {
+        for mode in [Mode::Live, Mode::User] {
+            let event = decode(Model::Push2, &mode.message());
+            assert_eq!(event, Some(Event::Mode(mode)));
+        }
     }
 
     #[test]
