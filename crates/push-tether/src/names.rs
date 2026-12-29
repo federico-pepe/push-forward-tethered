@@ -104,8 +104,40 @@ mod tests {
                 "Ableton Push 2:Ableton Push 2",
                 Role::User,
             ),
-            // Windows
+            // Linux Mint, seen with midir on 2026-12-29
+            (
+                "Ableton Push 3:Ableton Push 3 Live Port 28:0",
+                "Ableton Push 3:Ableton Push 3",
+                Role::Live,
+            ),
+            (
+                "Ableton Push 3:Ableton Push 3 User Port 28:1",
+                "Ableton Push 3:Ableton Push 3",
+                Role::User,
+            ),
+            (
+                "Ableton Push 3:Ableton Push 3 External Port 28:2",
+                "Ableton Push 3:Ableton Push 3",
+                Role::External,
+            ),
+            // Windows, seen with midir on 2026-12-29: no number at the end
             ("Ableton Push 3 MIDI", "Ableton Push 3 MIDI", Role::Live),
+            (
+                "MIDIIN2 (Ableton Push 3 MIDI)",
+                "Ableton Push 3 MIDI",
+                Role::User,
+            ),
+            (
+                "MIDIIN3 (Ableton Push 3 MIDI)",
+                "Ableton Push 3 MIDI",
+                Role::External,
+            ),
+            (
+                "MIDIOUT2 (Ableton Push 3 MIDI)",
+                "Ableton Push 3 MIDI",
+                Role::User,
+            ),
+            // Windows, names of other libraries
             ("Ableton Push 3 MIDI 0", "Ableton Push 3 MIDI", Role::Live),
             ("Ableton Push 2", "Ableton Push 2", Role::Live),
             ("Ableton Push 2 0", "Ableton Push 2", Role::Live),
@@ -127,7 +159,14 @@ mod tests {
 
     #[test]
     fn other_ports_are_not_a_push() {
-        for name in ["Push Tethered App", "PushForward", "IAC Driver Bus 1", ""] {
+        for name in [
+            "Push Tethered App",
+            "Push Tethered App (A)",
+            "Midi Through:Midi Through Port-0 14:0",
+            "PushForward",
+            "IAC Driver Bus 1",
+            "",
+        ] {
             assert_eq!(cable(name), None, "{name}");
         }
     }

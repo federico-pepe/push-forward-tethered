@@ -6,8 +6,21 @@ The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), ta
 |---|---|---|---|---|---|---|---|---|---|
 | macOS 15 (arm64) | 3 | ok | ok | ok | ok | ok | ok, but takes Live's lights (below) | ok | ok |
 | macOS 15 (arm64) | 2 | ok | ok | ok | ok | ok | open | ok | MIDI ok, has no audio |
-| Linux | 3 | open | open | open | open | open | open | open | open |
-| Windows (VM) | 3 | open | open | open | open | open | open | open | open |
+| Linux Mint | 3 | ok* | ok* | ok* | ok* | ok* | no Live there | ok* | ok* |
+| Windows (VM) | 3 | ok* | ok* | ok* | ok* | ok* | open | ok* | ok* |
+
+\* The owner's report for the whole list: "it looks like everything works as expected". No single answers, no output of the program.
+
+**Decision: go on.** `nusb` and `midir` stay. `rusb` is not needed.
+
+## Linux Mint and Windows (VM), 2026-12-29
+
+- Programs from GitHub build 52534043713, commit `31788c9`.
+- The parser finds the unit and all three roles on both systems.
+- Linux names, the same for in and out: `Ableton Push 3:Ableton Push 3 Live Port 28:0`, `... User Port 28:1`, `... External Port 28:2`.
+- Windows names, in: `Ableton Push 3 MIDI`, `MIDIIN2 (Ableton Push 3 MIDI)`, `MIDIIN3 (Ableton Push 3 MIDI)`. Out: the same with `MIDIOUT2` and `MIDIOUT3`. `midir` puts no number at the end, unlike the Go library.
+- `nusb` gives the serial number of the Push 3 on both.
+- Not written down: the frame rate.
 
 ## macOS, Push 3, 2026-12-29
 
