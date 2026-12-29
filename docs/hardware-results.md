@@ -1,0 +1,26 @@
+# Hardware layer: results
+
+The checks: [plan of phase 2](../plans/2026-12-29-phase-2-hardware.md), task 7. "ok" for something that is seen on the Push only after a person looked.
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Push 2 and Push 3 together, 5 minutes | macOS: ok (2026-12-29). 312 seconds, 30.0 a second on both, no frame failed, slowest 54 ms |
+| 2 | Pull the cable of one, the other goes on | macOS: ok (2026-12-29). Push 2 out: we say that it is gone. Push 3 goes on, no frame failed |
+| 3 | `run` while Live is open: Live keeps its lights | macOS, Push 3: ok (2026-12-29, two runs). Picture and lights of Live stay, 103 and 34 events come in |
+| 4 | `run --user-mode`, then start Live | macOS, Push 3: ok (2026-12-29). No black screen. After Live set Live Mode, one new request, and our lights are back. Pads and encoder work. 880 frames, 30.0 a second, none failed, slowest 18 ms |
+| 5 | End it with Live open: Live has pads and lights again | macOS, Push 3 (2026-12-29, two runs): the pads play in Live at once. The lights stay dark until User is pressed twice, or Note Mode and then Session Mode. Not solved. When we had the screen, Live takes it back at once after Ctrl-C |
+| 6 | `flash` finds the right Push | macOS, Push 2 and Push 3 together: ok (2026-12-29), screens and pads |
+| 7 | `ports` with another program, both directions and clock | macOS, Live 12: ok (2026-12-29). Notes in both directions, and start, clock and stop from Live. At first Live was silent, because our notes carried the time 0 (`coremidi_send_timestamped` of midir) |
+| 8 | Push 3, External port, cable from out to in | macOS: ok (2026-12-29), each direction through a MIDI interface (iConnectMIDI2+): 5 of 5 notes out, 5 of 5 in. With one cable from out to in, nothing came back. Cause not known |
+| 9 | Linux Mint and Windows VM | open |
+| 10 | Push 2 in the same socket again: same id | macOS: ok (2026-12-29), `port:01-1.4` again |
+| 11 | `run --user-mode`: one press of a normal button (for example Shift) shows once | macOS, Push 3, Live open: ok (2026-12-29). 5 presses are 11 events: 10 and the mode. The 16 buttons are blue, Shift lights up, the picture of Live stays |
+| 12 | Windows, Live open: `run --user-mode` starts, also if Live holds the Live port alone | open |
+| 13 | Ctrl-C during `flash --out N`: the pads are dark | macOS: ok (2026-12-29) |
+| 14 | `run --user-mode` with the output in a pipe to `tee`, then Ctrl-C: Live Mode is back | macOS, Push 3: ok (2026-12-29). After it, the pads light over the Live port again |
+
+## Known limits
+
+- Windows: if you close the console window, the lights and User Mode stay on. Windows ends the program before it can clean up. Use Ctrl-C.
+- Windows: `ports` needs two ports in loopMIDI, with the names `PushForward Tethered` and `PushForward Tethered In`.
+- After User Mode, the lights of Live stay dark until you press User twice. Live sends a light only when it changes, and it does not know that another program changed the mode. Push Hack on the device solves this with button presses that it sends to the Push app. On a computer, we cannot write to the MIDI input that Live reads. We also tried the MIDI identity request (`F0 7E 7F 06 01 F7`) one time, with Live open (2026-12-29). The lights stayed dark, so we removed it.

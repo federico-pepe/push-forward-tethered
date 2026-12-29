@@ -5,7 +5,9 @@ use crate::Model;
 use nusb::transfer::{Buffer, Bulk, Out, TransferError};
 use nusb::{Device, DeviceInfo, Endpoint, ErrorKind, MaybeFuture};
 use push_draw::{Canvas, Frame, encode, new_frame, to_wire};
+use std::collections::BTreeSet;
 use std::fmt;
+use std::sync::Mutex;
 use std::time::Duration;
 
 const ABLETON: u16 = 0x2982;
@@ -19,6 +21,8 @@ pub enum UsbError {
     NotFound,
     /// Another program has the screen. Mostly Live.
     Busy,
+    /// We have it already: a mistake of ours, not Live.
+    Ours,
     /// No right to open it. On Linux: the udev rule is missing.
     Denied,
     /// Cable out, or switched off.
@@ -61,6 +65,7 @@ impl fmt::Display for UsbError {
         match self {
             UsbError::NotFound => write!(f, "no Push found on USB"),
             UsbError::Busy => write!(f, "another program has the screen"),
+            UsbError::Ours => write!(f, "this program has the screen already"),
             UsbError::Denied => write!(f, "no right to open the Push"),
             UsbError::Gone => write!(f, "the Push is gone"),
             UsbError::NoScreen(why) | UsbError::Other(why) => write!(f, "USB: {why}"),
@@ -74,35 +79,102 @@ impl std::error::Error for UsbError {}
 pub struct Unit {
     pub model: Model,
     pub serial: Option<String>,
-    /// "serial:..." or, without one, "usb:BUS.ADDRESS": that changes when plugged in again.
+    /// "serial:..." or, without a clear one, "port:BUS-1.4": the socket it is plugged into.
     pub id: String,
+    /// "usb:BUS.ADDRESS". Changes when plugged in again: for people, never to save.
+    pub at: String,
 }
 
-fn found() -> Result<Vec<(Unit, DeviceInfo)>, UsbError> {
+/// Where a Push is and what it says about itself.
+struct Place {
+    serial: Option<String>,
+    bus: String,
+    /// Ports of the hubs on the way. Stays the same in the same socket.
+    chain: Vec<u8>,
+}
+
+impl Place {
+    fn socket(&self) -> String {
+        let chain: Vec<String> = self.chain.iter().map(u8::to_string).collect();
+        format!("port:{}-{}", self.bus, chain.join("."))
+    }
+}
+
+/// One serial number on two Pushes names neither.
+fn ids(all: &[Place]) -> Vec<String> {
+    let same = |s: &String| all.iter().filter(|p| p.serial.as_ref() == Some(s)).count();
+    let id = |p: &Place| match &p.serial {
+        Some(s) if same(s) == 1 => format!("serial:{s}"),
+        _ => p.socket(),
+    };
+    all.iter().map(id).collect()
+}
+
+/// It goes on the Push's screen too, and that has ASCII only.
+fn clean(serial: &str) -> Option<String> {
+    let ascii: String = serial.chars().filter(|c| (' '..='~').contains(c)).collect();
+    let ascii = ascii.trim();
+    (!ascii.is_empty()).then(|| ascii.into())
+}
+
+/// Sockets of the screens that we have.
+static OURS: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+struct Claim(String);
+
+impl Claim {
+    fn take(socket: String) -> Result<Claim, UsbError> {
+        let mut ours = OURS.lock().unwrap_or_else(|e| e.into_inner());
+        match ours.insert(socket.clone()) {
+            true => Ok(Claim(socket)),
+            false => Err(UsbError::Ours),
+        }
+    }
+}
+
+impl Drop for Claim {
+    fn drop(&mut self) {
+        let mut ours = OURS.lock().unwrap_or_else(|e| e.into_inner());
+        ours.remove(&self.0);
+    }
+}
+
+struct Found {
+    unit: Unit,
+    socket: String,
+    info: DeviceInfo,
+}
+
+fn found() -> Result<Vec<Found>, UsbError> {
     let mut all: Vec<_> = nusb::list_devices()
         .wait()?
         .filter(|d| d.vendor_id() == ABLETON)
-        .filter_map(|d| Some((unit(&d, Model::from_product(d.product_id())?), d)))
+        .filter_map(|d| Some((Model::from_product(d.product_id())?, d)))
         .collect();
     all.sort_by_key(|(_, d)| (d.bus_id().to_string(), d.device_address()));
-    Ok(all)
-}
-
-fn unit(d: &DeviceInfo, model: Model) -> Unit {
-    let serial = d.serial_number().map(str::trim).filter(|s| !s.is_empty());
-    Unit {
-        model,
-        serial: serial.map(String::from),
-        id: match serial {
-            Some(s) => format!("serial:{s}"),
-            None => format!("usb:{}.{}", d.bus_id(), d.device_address()),
+    let place = |(_, d): &(Model, DeviceInfo)| Place {
+        serial: d.serial_number().and_then(clean),
+        bus: d.bus_id().into(),
+        chain: d.port_chain().to_vec(),
+    };
+    let places: Vec<Place> = all.iter().map(place).collect();
+    let ids = ids(&places);
+    let one = |(((model, info), place), id): (((Model, DeviceInfo), Place), String)| Found {
+        socket: place.socket(),
+        unit: Unit {
+            model,
+            serial: place.serial,
+            id,
+            at: format!("usb:{}.{}", info.bus_id(), info.device_address()),
         },
-    }
+        info,
+    };
+    Ok(all.into_iter().zip(places).zip(ids).map(one).collect())
 }
 
 /// Opens nothing: fine while Live has the Push.
 pub fn list() -> Result<Vec<Unit>, UsbError> {
-    Ok(found()?.into_iter().map(|(unit, _)| unit).collect())
+    Ok(found()?.into_iter().map(|f| f.unit).collect())
 }
 
 struct Iface {
@@ -170,14 +242,17 @@ pub struct Screen {
     frame: Box<Frame>,
     wire: Box<Frame>,
     pixels: Buffer,
+    at: String,
+    _claim: Claim, // last: free only when the interface is
 }
 
-/// `id` as in [`Unit`]. Tries once: if Live has the screen, it is [`UsbError::Busy`].
+/// `id` or `at` of [`Unit`]. Tries once: if Live has the screen, it is [`UsbError::Busy`].
 pub fn open(id: &str) -> Result<Screen, UsbError> {
     let mut all = found()?.into_iter();
-    let (_, info) = all
-        .find(|(unit, _)| unit.id == id)
+    let Found { socket, info, unit } = all
+        .find(|f| f.unit.id == id || f.unit.at == id)
         .ok_or(UsbError::NotFound)?;
+    let claim = Claim::take(socket)?;
     let device = info.open().wait()?;
     let number = pick_screen(&interfaces(&info, &device))?;
     let interface = device.claim_interface(number).wait()?;
@@ -189,10 +264,31 @@ pub fn open(id: &str) -> Result<Screen, UsbError> {
         frame,
         wire: new_frame(),
         pixels,
+        at: unit.at,
+        _claim: claim,
     })
 }
 
+/// Is it missing in one of the looks?
+fn left(at: &str, looks: impl IntoIterator<Item = Result<Vec<Unit>, UsbError>>) -> bool {
+    let there = |units: Vec<Unit>| units.iter().any(|u| u.at == at);
+    looks.into_iter().flatten().any(|units| !there(units))
+}
+
 impl Screen {
+    /// Ask this when `show` fails again and again. Cable out is not always [`UsbError::Gone`]: macOS said
+    /// "error 0xe00002ed", then "endpoint stalled" (2026-12-29). Waits up to a second, because the
+    /// list of the system can be late too.
+    pub fn is_gone(&self) -> bool {
+        let look = |n| {
+            if n > 0 {
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            list()
+        };
+        left(&self.at, (0..=10).map(look))
+    }
+
     /// Again and again, 30 times a second: else the Push draws its own picture.
     pub fn show(&mut self, picture: &Canvas) -> Result<(), UsbError> {
         encode(picture, &mut self.frame);
@@ -224,6 +320,60 @@ mod tests {
             class,
             name,
         }
+    }
+
+    fn found(serial: Option<&str>, bus: &str, chain: &[u8]) -> Place {
+        Place {
+            serial: serial.map(String::from),
+            bus: bus.into(),
+            chain: chain.to_vec(),
+        }
+    }
+
+    #[test]
+    fn a_push_that_leaves_the_list_is_gone_and_an_error_says_nothing() {
+        let unit = |at: &str| Unit {
+            model: Model::Push2,
+            serial: None,
+            id: "port:01-1.4".into(),
+            at: at.into(),
+        };
+        let both = || Ok(vec![unit("usb:01.6"), unit("usb:01.7")]);
+        let other = || Ok(vec![unit("usb:01.6")]);
+        assert!(!left("usb:01.7", [both(), both()]));
+        assert!(left("usb:01.7", [both(), other()]), "the list was late");
+        assert!(!left("usb:01.7", [Err(UsbError::NotFound), both()]));
+    }
+
+    #[test]
+    fn serial_first_else_the_socket() {
+        assert_eq!(ids(&[found(Some("AB12"), "01", &[1])]), ["serial:AB12"]);
+        assert_eq!(ids(&[found(None, "01", &[1, 4])]), ["port:01-1.4"]);
+    }
+
+    #[test]
+    fn two_with_one_serial_are_named_by_socket() {
+        let all = [
+            found(Some("X"), "01", &[1]),
+            found(Some("X"), "01", &[2]),
+            found(Some("Y"), "01", &[3]),
+        ];
+        assert_eq!(ids(&all), ["port:01-1", "port:01-2", "serial:Y"]);
+    }
+
+    #[test]
+    fn serial_is_ascii_or_nothing() {
+        assert_eq!(clean(" AB\u{0}\u{fc}12\n "), Some("AB12".into()));
+        assert_eq!(clean(" \u{fc} "), None);
+    }
+
+    #[test]
+    fn opened_twice_by_us_is_not_live() {
+        let first = Claim::take("claim-test".into()).unwrap();
+        assert_eq!(Claim::take("claim-test".into()).err(), Some(UsbError::Ours));
+        assert!(Claim::take("claim-test-2".into()).is_ok());
+        drop(first);
+        assert!(Claim::take("claim-test".into()).is_ok());
     }
 
     #[test]
