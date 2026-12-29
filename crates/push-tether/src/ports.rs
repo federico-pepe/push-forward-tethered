@@ -23,7 +23,7 @@ pub struct Out {
 }
 
 impl Out {
-    /// None: [`OUT`]. On Windows somebody has made it in loopMIDI.
+    /// None: [`OUT`]. On Windows somebody has made it, with loopMIDI or Windows MIDI Services.
     #[cfg(not(windows))]
     pub fn open(name: Option<&str>) -> Result<Out, MidiError> {
         use midir::ext::VirtualOutput;
@@ -36,10 +36,10 @@ impl Out {
         })
     }
 
-    /// None: [`OUT`]. On Windows somebody has made it in loopMIDI.
+    /// None: [`OUT`]. On Windows somebody has made it, with loopMIDI or Windows MIDI Services.
     #[cfg(windows)]
     pub fn open(name: Option<&str>) -> Result<Out, MidiError> {
-        Out::attach(&attachable(crate::midi::ports()?.1, name.unwrap_or(OUT))?)
+        Out::attach(&attachable(crate::midi::ports()?.1, name, OUT)?)
     }
 
     /// The MIDI out socket of Push 3.
@@ -77,7 +77,7 @@ pub struct In {
 }
 
 impl In {
-    /// None: [`IN`]. On Windows somebody has made it in loopMIDI. `on` runs on the thread of the MIDI
+    /// None: [`IN`]. On Windows somebody has made it, with loopMIDI or Windows MIDI Services. `on` runs on the thread of the MIDI
     /// system: never wait in it.
     #[cfg(not(windows))]
     pub fn open(
@@ -95,17 +95,14 @@ impl In {
         })
     }
 
-    /// None: [`IN`]. On Windows somebody has made it in loopMIDI. `on` runs on the thread of the MIDI
+    /// None: [`IN`]. On Windows somebody has made it, with loopMIDI or Windows MIDI Services. `on` runs on the thread of the MIDI
     /// system: never wait in it.
     #[cfg(windows)]
     pub fn open(
         name: Option<&str>,
         on: impl FnMut(&[u8]) + Send + 'static,
     ) -> Result<In, MidiError> {
-        In::attach(
-            &attachable(crate::midi::ports()?.0, name.unwrap_or(IN))?,
-            on,
-        )
+        In::attach(&attachable(crate::midi::ports()?.0, name, IN)?, on)
     }
 
     /// The MIDI in socket of Push 3.
@@ -141,12 +138,16 @@ fn must_be_external(pair: &Pair) -> Result<(), MidiError> {
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-fn attachable(all: Vec<Named>, wanted: &str) -> Result<Named, MidiError> {
+fn attachable(all: Vec<Named>, name: Option<&str>, ours: &str) -> Result<Named, MidiError> {
     let names: Vec<String> = all.iter().map(|n| n.name.clone()).collect();
-    let found = pick(&names, wanted).map(|n| all[n].clone());
-    found.ok_or_else(|| {
+    let found = match name {
+        Some(name) => pick(&names, name),
+        None => pick_ours(&names, ours),
+    };
+    found.map(|n| all[n].clone()).ok_or_else(|| {
+        let name = name.unwrap_or(ours);
         other(format!(
-            "no port is called \"{wanted}\", and Windows cannot make one. Install loopMIDI and make it there"
+            "no port is called \"{name}\". Make it with loopMIDI or with Windows MIDI Services"
         ))
     })
 }
@@ -165,6 +166,18 @@ fn pick(names: &[String], wanted: &str) -> Option<usize> {
         })
     };
     find(&|n| n == wanted).or_else(|| find(&|n| n.contains(&wanted)))
+}
+
+/// Our own names: whole, or one end of a pair, " (A)". Not a part: OUT is a part of IN.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn pick_ours(names: &[String], ours: &str) -> Option<usize> {
+    let ours = ours.to_lowercase();
+    let find = |fits: &dyn Fn(&str) -> bool| names.iter().position(|n| fits(&n.to_lowercase()));
+    let end = |n: &str| {
+        n.strip_prefix(&*ours)
+            .is_some_and(|rest| rest.starts_with(" ("))
+    };
+    find(&|n| n == ours).or_else(|| find(&end))
 }
 
 /// `ch` from 1 to 16.
@@ -228,6 +241,25 @@ mod tests {
         assert_eq!(pick("Push 3"), None);
         assert_eq!(pick("nothing"), None);
         assert_eq!(pick(""), None, "never one at random");
+    }
+
+    /// Windows MIDI Services makes pairs: what goes into (A) comes out of (B).
+    #[test]
+    fn our_names_find_their_own_pair_and_never_the_other_one() {
+        let all = [
+            "PushForward Tethered In (A)",
+            "PushForward Tethered In (B)",
+            "PushForward Tethered (A)",
+            "PushForward Tethered (B)",
+        ];
+        let pick = |names: &[&str], ours| {
+            let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+            pick_ours(&names, ours)
+        };
+        assert_eq!(pick(&all, OUT), Some(2));
+        assert_eq!(pick(&all, IN), Some(0));
+        assert_eq!(pick(&all[..2], OUT), None, "we would hear ourselves");
+        assert_eq!(pick(&["Loop", "pushforward tethered"], OUT), Some(1));
     }
 
     #[test]

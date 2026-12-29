@@ -51,8 +51,18 @@ impl UsbError {
     }
 }
 
+/// Windows lets one program open the screen. nusb gives the next one only the number of Windows.
+fn held_on_windows(kind: ErrorKind, code: Option<u32>) -> bool {
+    const ACCESS_DENIED: u32 = 5;
+    const SHARING_VIOLATION: u32 = 32;
+    kind == ErrorKind::Other && matches!(code, Some(ACCESS_DENIED | SHARING_VIOLATION))
+}
+
 impl From<nusb::Error> for UsbError {
     fn from(e: nusb::Error) -> UsbError {
+        if cfg!(windows) && held_on_windows(e.kind(), e.os_error()) {
+            return UsbError::Busy;
+        }
         match UsbError::from_kind(e.kind()) {
             UsbError::Other(_) => UsbError::Other(e.to_string()),
             known => known,
@@ -328,6 +338,16 @@ mod tests {
             bus: bus.into(),
             chain: chain.to_vec(),
         }
+    }
+
+    /// Seen with Live open on 2026-12-29: "failed to open device (error 5)".
+    #[test]
+    fn windows_says_with_a_number_that_live_has_the_screen() {
+        assert!(held_on_windows(ErrorKind::Other, Some(5)));
+        assert!(held_on_windows(ErrorKind::Other, Some(32)));
+        assert!(!held_on_windows(ErrorKind::Other, Some(31)));
+        assert!(!held_on_windows(ErrorKind::Other, None));
+        assert!(!held_on_windows(ErrorKind::Disconnected, Some(5)));
     }
 
     #[test]
