@@ -5,7 +5,7 @@ The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), ta
 | System | Push | 1 Picture | 2 Speed | 3 Pads | 4 Encoders, buttons | 5 Ctrl-C | 6 Live open | 7 Cable out | 8 Sound, MIDI |
 |---|---|---|---|---|---|---|---|---|---|
 | macOS 15 (arm64) | 3 | ok | ok | ok | ok | ok | ok, but takes Live's lights (below) | ok | ok |
-| macOS 15 (arm64) | 2 | ok | ok | ok | ok | ok | open | ok | MIDI ok, has no audio |
+| macOS 15 (arm64) | 2 | ok | ok | ok | ok | ok | ok | ok | MIDI ok, has no audio |
 | Linux Mint | 3 | ok* | ok* | ok* | ok* | ok* | no Live there | ok* | ok* |
 | Windows (VM) | 3 | ok* | ok* | ok* | ok* | ok* | open | ok* | ok* |
 
@@ -38,5 +38,6 @@ The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), ta
 
 - 600 frames in 20 seconds: 30.0 a second, 0 failed, slowest 17 ms.
 - The owner checked picture, pads, encoders with Swing, button lights, Ctrl-C and cable out: all as they should be.
+- With Live open: the program says that another program has the screen, and goes on with MIDI only. Live's picture stays. Nothing was pressed in that run, so input next to Live is not tested on Push 2.
 - MIDI names, the same for in and out: `Ableton Push 2 Live Port`, `Ableton Push 2 User Port`.
 - `nusb` gives **no serial number** for this Push 2, so its id is `usb:01.5`. That can change when it is plugged in again. Settings and pairings that are saved for one Push need another way to know it (phase 2).
