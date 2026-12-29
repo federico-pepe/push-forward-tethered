@@ -4,7 +4,7 @@ PushForward for an Ableton Push 2 or Push 3 that is connected to a computer (con
 
 It replaces [push-tethered-app](https://github.com/federico-pepe/push-tethered-app), which is written in Go, and shares its drawing code with [PushForward](https://github.com/keremimo/push-forward).
 
-**Status: phase 2 of 9, the hardware layer. There is no app yet, only `proto`, a program that tries the parts:**
+**Status: phase 2 of 9, the hardware layer, is done. There is no app yet, only `proto`, a program that tries the parts:**
 
 | Command | What it does |
 |---|---|
