@@ -1,0 +1,10 @@
+[workspace]
+resolver = "3"
+members = ["crates/push-tether", "apps/proto"]
+
+[workspace.dependencies]
+push-draw = { git = "https://github.com/keremimo/push-forward", rev = "abe673d55d1d3bb9034c5483713f07263e52a09e" }
+
+# panic unwinds: Drop darkens the LEDs
+[profile.release]
+panic = "unwind"

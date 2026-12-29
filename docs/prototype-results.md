@@ -1,0 +1,21 @@
+# Prototype: results
+
+The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), task 6. "ok" for something that is seen on the Push only after a person looked.
+
+| System | Push | 1 Picture | 2 Speed | 3 Pads | 4 Encoders, buttons | 5 Ctrl-C | 6 Live open | 7 Cable out | 8 Sound, MIDI |
+|---|---|---|---|---|---|---|---|---|---|
+| macOS 15 (arm64) | 3 | ok | ok | ok | encoders ok, **no button light seen** | ok | message ok, Live itself not confirmed | ok | ok |
+| macOS | 2 | open | open | open | open | open | open | open | open |
+| Linux | 3 | open | open | open | open | open | open | open | open |
+| Windows (VM) | 3 | open | open | open | open | open | open | open | open |
+
+## macOS, Push 3, 2026-12-29
+
+- 600 frames in 20 seconds: 30.0 a second, 0 failed, slowest 15 ms.
+- 1395 events read in that run. The owner saw the right pads and the right bars.
+- A second program that wants the screen gets `Busy`, and the first one goes on without a failed frame. With Live open: the same message, and the program goes on with MIDI only.
+- After SIGINT the program ends with exit code 0, and the screen can be claimed again at once.
+- While it runs, macOS still lists the Push as an audio device (16 in, 16 out) and all three MIDI ports.
+- USB interfaces: 0 `Ableton Push 3 Display`, 1 to 3 audio, 4 and 5 MIDI, 6 `Ableton Push 3 xPort`. `nusb` gives the names without opening the Push.
+- MIDI names, the same for in and out: `Ableton Push 3 Live Port`, `Ableton Push 3 User Port`, `Ableton Push 3 External Port`.
+- **Open:** no button lit up. The program lights only the 16 buttons at the screen, with colour 120, while they are pressed.

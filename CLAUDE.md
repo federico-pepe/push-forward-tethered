@@ -1,0 +1,35 @@
+# CLAUDE.md
+
+Shared facts for all Push repos:
+
+@~/.claude/push-family.md
+
+## Project
+
+`push-forward-tethered` is the Rust rewrite of `push-tethered-app` (Go, `~/Developer/push-tethered-app`). A desktop app for macOS, Windows and Linux. It owns a Push 2 or Push 3 in controller mode and runs add-ons on it. Start with [plans/2026-12-29-roadmap.md](plans/2026-12-29-roadmap.md).
+
+## GitHub account: always `federico-pepe`
+
+- Remote: `git@github.com-federico-pepe:federico-pepe/push-forward-tethered.git`. Never a plain `github.com` remote.
+- Commits: `Federico P. <6317270+federico-pepe@users.noreply.github.com>`, set in this repo's git config. In a new clone, set it before the first commit.
+- Before any `gh` write: `gh api user --jq .login` must say `federico-pepe`.
+- The repo is private. Do not make it public, or invite anyone, without the owner's word.
+
+## Shared code
+
+Drawing comes from `push-draw` in `keremimo/push-forward`, named by git commit (`rev`). Never copy or fork a widget here: change it there, then take the newer commit. This replaces the `core/` rules in the family file for this repo.
+
+## Hardware rules: never break
+
+- Claim only the display interface. Find it by its name. Never claim MIDI or audio over USB: that takes them from the system and from Live.
+- Never open or write to `xPort` (interface 6 of Push 3).
+- No firmware operations, no vendor control transfers, no USB reset, no `set_configuration`.
+- Never detach a kernel driver from the whole device.
+- Clear the LEDs on every way out: normal end, Ctrl-C, error, panic.
+- Never ask for a "press every button" sweep. The leftmost button above the screen can take Push 3 out of controller mode.
+- Only ASCII in text for the Push's screen.
+- A clean exit code proves nothing about the hardware. Ask what the Push showed.
+
+## Add-on protocol
+
+Add-ons in any language talk JSON lines over stdin and stdout. Existing add-ons must run unchanged. The Go code in `push-tethered-app/internal/host/procmod/` is the truth, not its docs.

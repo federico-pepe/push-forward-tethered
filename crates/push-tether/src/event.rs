@@ -1,0 +1,193 @@
+//! MIDI bytes of the Push as events.
+
+use crate::Model;
+
+/// Channels count from 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// Column and row from 0, bottom left.
+    Pad {
+        note: u8,
+        col: u8,
+        row: u8,
+        channel: u8,
+        velocity: u8,
+        pressed: bool,
+    },
+    Button {
+        cc: u8,
+        pressed: bool,
+    },
+    /// Fast turns give more than 1.
+    Encoder {
+        cc: u8,
+        delta: i32,
+    },
+    Touch {
+        note: u8,
+        touched: bool,
+    },
+    Expression {
+        channel: u8,
+        kind: Expr,
+        value: u16,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Expr {
+    Pressure,
+    Slide,
+    Bend,
+}
+
+/// None: nothing for us, or cut off.
+pub fn decode(model: Model, bytes: &[u8]) -> Option<Event> {
+    let (&status, data) = bytes.split_first()?;
+    // before any mask: Active Sensing comes 37 times a second
+    if status >= 0xF0 {
+        return None;
+    }
+    let channel = (status & 0x0F) + 1;
+    let first = *data.first()?;
+    let second = data.get(1).copied();
+    let expression = |kind, value| {
+        Some(Event::Expression {
+            channel,
+            kind,
+            value,
+        })
+    };
+    // channel before number: 74 is encoder 4 on channel 1, slide on the others
+    match status & 0xF0 {
+        0x80 | 0x90 => {
+            let velocity = second?;
+            let on = status & 0xF0 == 0x90 && velocity > 0;
+            match first {
+                36..=99 => Some(Event::Pad {
+                    note: first,
+                    col: (first - 36) % 8,
+                    row: (first - 36) / 8,
+                    channel,
+                    velocity,
+                    pressed: on,
+                }),
+                _ if channel == 1 => Some(Event::Touch {
+                    note: first,
+                    touched: on,
+                }),
+                _ => None,
+            }
+        }
+        0xB0 if channel > 1 => expression(Expr::Slide, second?.into()),
+        0xB0 if is_encoder(model, first) => {
+            let value = i32::from(second?);
+            let delta = if value < 64 { value } else { value - 128 };
+            Some(Event::Encoder { cc: first, delta })
+        }
+        0xB0 => Some(Event::Button {
+            cc: first,
+            pressed: second? > 0,
+        }),
+        0xD0 => expression(Expr::Pressure, first.into()),
+        0xE0 if channel > 1 => expression(Expr::Bend, u16::from(first) | u16::from(second?) << 7),
+        _ => None,
+    }
+}
+
+fn is_encoder(model: Model, cc: u8) -> bool {
+    match cc {
+        71..=79 | 14 => true,
+        15 => model == Model::Push2, // swing. Push 3: press on tempo
+        70 => model == Model::Push3, // jog wheel
+        _ => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_controls() {
+        let d = |b: &[u8]| decode(Model::Push3, b);
+        let pad = |note, col, row, channel, velocity, pressed| {
+            Some(Event::Pad {
+                note,
+                col,
+                row,
+                channel,
+                velocity,
+                pressed,
+            })
+        };
+        assert_eq!(d(&[0x90, 36, 100]), pad(36, 0, 0, 1, 100, true));
+        assert_eq!(d(&[0x95, 99, 0]), pad(99, 7, 7, 6, 0, false));
+        assert_eq!(d(&[0x80, 43, 64]), pad(43, 7, 0, 1, 64, false));
+        assert_eq!(
+            d(&[0xB0, 85, 127]),
+            Some(Event::Button {
+                cc: 85,
+                pressed: true
+            })
+        );
+        assert_eq!(
+            d(&[0xB0, 71, 127]),
+            Some(Event::Encoder { cc: 71, delta: -1 })
+        );
+        assert_eq!(
+            d(&[0x90, 0, 127]),
+            Some(Event::Touch {
+                note: 0,
+                touched: true
+            })
+        );
+    }
+
+    #[test]
+    fn channel_decides_before_the_number() {
+        let d = |b: &[u8]| decode(Model::Push3, b);
+        let expr = |channel, kind, value| {
+            Some(Event::Expression {
+                channel,
+                kind,
+                value,
+            })
+        };
+        assert_eq!(d(&[0xB0, 74, 1]), Some(Event::Encoder { cc: 74, delta: 1 }));
+        assert_eq!(d(&[0xB1, 74, 64]), expr(2, Expr::Slide, 64));
+        assert_eq!(d(&[0xE1, 0, 64]), expr(2, Expr::Bend, 8192));
+        assert_eq!(d(&[0xD0, 50]), expr(1, Expr::Pressure, 50));
+    }
+
+    #[test]
+    fn controller_15_differs() {
+        assert_eq!(
+            decode(Model::Push2, &[0xB0, 15, 1]),
+            Some(Event::Encoder { cc: 15, delta: 1 })
+        );
+        assert_eq!(
+            decode(Model::Push3, &[0xB0, 15, 127]),
+            Some(Event::Button {
+                cc: 15,
+                pressed: true
+            })
+        );
+    }
+
+    #[test]
+    fn noise_and_cut_messages_are_nothing() {
+        for b in [
+            &[0xFE][..],
+            &[0xF8],
+            &[],
+            &[0x90],
+            &[0x90, 36],
+            &[0xD0],
+            &[0xB0, 71],
+            &[0xF0, 0, 0x21, 0x1D, 0xF7],
+        ] {
+            assert_eq!(decode(Model::Push3, b), None, "{b:?}");
+        }
+    }
+}

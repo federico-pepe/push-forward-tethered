@@ -1,0 +1,11 @@
+[package]
+name = "proto"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# termination: SIGTERM and SIGHUP too, else the LEDs stay on
+ctrlc = { version = "3", features = ["termination"] }
+push-draw.workspace = true
+push-tether = { path = "../../crates/push-tether" }
