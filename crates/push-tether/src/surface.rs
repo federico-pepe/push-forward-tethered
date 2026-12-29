@@ -4,6 +4,17 @@ use crate::{Event, Model, Role, cable, decode};
 use midir::{MidiIO, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use std::fmt;
 
+/// Buttons that can have a light, of Push 2 and Push 3 together. A Push ignores those it lacks.
+fn buttons() -> impl Iterator<Item = u8> {
+    [3, 9, 15, 65]
+        .into_iter()
+        .chain(20..=63)
+        .chain(80..=83)
+        .chain(85..=95)
+        .chain(102..=113)
+        .chain(116..=119)
+}
+
 const CLIENT: &str = "PushForward Tethered";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -111,12 +122,12 @@ impl Surface {
         self.output.send(&[0xB0, cc, colour]).map_err(other)
     }
 
-    /// Pads and the 16 buttons at the screen. Push can be gone: no errors.
+    /// Pads and all buttons. Push can be gone: no errors.
     pub fn clear(&mut self) {
         for note in 36..=99 {
             let _ = self.pad(note, 0);
         }
-        for cc in (20..=27).chain(102..=109) {
+        for cc in buttons() {
             let _ = self.button(cc, 0);
         }
     }
@@ -125,5 +136,21 @@ impl Surface {
 impl Drop for Surface {
     fn drop(&mut self) {
         self.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn darkens_every_button_but_no_encoder() {
+        let all: Vec<u8> = buttons().collect();
+        for cc in [20, 27, 85, 102, 109] {
+            assert!(all.contains(&cc), "{cc}");
+        }
+        for cc in (70..=79).chain([14]) {
+            assert!(!all.contains(&cc), "{cc}");
+        }
     }
 }

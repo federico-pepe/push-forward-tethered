@@ -4,7 +4,7 @@ The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), ta
 
 | System | Push | 1 Picture | 2 Speed | 3 Pads | 4 Encoders, buttons | 5 Ctrl-C | 6 Live open | 7 Cable out | 8 Sound, MIDI |
 |---|---|---|---|---|---|---|---|---|---|
-| macOS 15 (arm64) | 3 | ok | ok | ok | encoders ok, **no button light seen** | ok | message ok, Live itself not confirmed | ok | ok |
+| macOS 15 (arm64) | 3 | ok | ok | ok | ok | ok | ok, but takes Live's lights (below) | ok | ok |
 | macOS | 2 | open | open | open | open | open | open | open | open |
 | Linux | 3 | open | open | open | open | open | open | open | open |
 | Windows (VM) | 3 | open | open | open | open | open | open | open | open |
@@ -18,4 +18,5 @@ The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), ta
 - While it runs, macOS still lists the Push as an audio device (16 in, 16 out) and all three MIDI ports.
 - USB interfaces: 0 `Ableton Push 3 Display`, 1 to 3 audio, 4 and 5 MIDI, 6 `Ableton Push 3 xPort`. `nusb` gives the names without opening the Push.
 - MIDI names, the same for in and out: `Ableton Push 3 Live Port`, `Ableton Push 3 User Port`, `Ableton Push 3 External Port`.
-- **Open:** no button lit up. The program lights only the 16 buttons at the screen, with colour 120, while they are pressed.
+- Button lights work: the 16 at the screen stay blue (125), others are white (122) while pressed. All are dark after Ctrl-C.
+- **With Live open, the program takes over the lights.** Live goes on working, but its lights are gone until something in Live changes and Live sends them again. The screen is protected by the USB claim, the lights are not: both programs write to the same MIDI port. What we do about it: roadmap, phase 2.

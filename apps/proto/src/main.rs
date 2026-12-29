@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 30);
 const GREEN: u8 = 11;
-const WHITE: u8 = 120;
+const BLUE: u8 = 125;
+const WHITE: u8 = 122; // what Ableton takes for a lit button
 const HELP: &str = "proto list
 proto run [--device ID] [--midi UNIT] [--seconds N]";
 
@@ -112,6 +113,9 @@ fn run(o: &Options) -> Result<(), Box<dyn Error>> {
 
     let (send, events) = mpsc::channel();
     let mut surface = Surface::open(&unit, move |event| _ = send.send(event))?;
+    for cc in (20..=27).chain(102..=109) {
+        surface.button(cc, button_colour(cc, false))?;
+    }
     let mut screen = open_screen(&id)?;
     println!("{unit}: running, Ctrl-C ends it");
 
@@ -170,17 +174,23 @@ fn run(o: &Options) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// The light for an event: pads green, buttons white while pressed.
 fn light(surface: &mut Surface, event: Event) {
-    let lit = |on, colour| if on { colour } else { 0 };
     // errors: the Push is gone, the screen notices
     let _ = match event {
-        Event::Pad { note, pressed, .. } => surface.pad(note, lit(pressed, GREEN)),
-        Event::Button {
-            cc: cc @ (20..=27 | 102..=109),
-            pressed,
-        } => surface.button(cc, lit(pressed, WHITE)),
+        Event::Pad { note, pressed, .. } => surface.pad(note, if pressed { GREEN } else { 0 }),
+        Event::Button { cc, pressed } => surface.button(cc, button_colour(cc, pressed)),
         _ => Ok(()),
     };
+}
+
+/// The 16 at the screen stay blue, so their lights are seen without a press.
+fn button_colour(cc: u8, pressed: bool) -> u8 {
+    match cc {
+        _ if pressed => WHITE,
+        20..=27 | 102..=109 => BLUE,
+        _ => 0,
+    }
 }
 
 struct View {
@@ -259,6 +269,18 @@ mod tests {
         assert_eq!((view.bars[0], view.bars[7]), (0, 100));
         assert!(view.last.is_ascii());
         view.draw();
+    }
+
+    #[test]
+    fn each_button_lights_while_pressed() {
+        assert_eq!(
+            (button_colour(85, true), button_colour(85, false)),
+            (WHITE, 0)
+        );
+        assert_eq!(
+            (button_colour(20, true), button_colour(20, false)),
+            (WHITE, BLUE)
+        );
     }
 
     #[test]
