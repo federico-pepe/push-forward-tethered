@@ -3,6 +3,11 @@ name: build
 # By hand only: a private repo pays for each minute.
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "macOS too (its minutes cost the most)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -12,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
+        os: ${{ fromJSON(inputs.macos && '["ubuntu-24.04", "ubuntu-24.04-arm", "windows-latest", "macos-latest"]' || '["ubuntu-24.04", "ubuntu-24.04-arm", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

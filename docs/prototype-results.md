@@ -5,7 +5,7 @@ The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), ta
 | System | Push | 1 Picture | 2 Speed | 3 Pads | 4 Encoders, buttons | 5 Ctrl-C | 6 Live open | 7 Cable out | 8 Sound, MIDI |
 |---|---|---|---|---|---|---|---|---|---|
 | macOS 15 (arm64) | 3 | ok | ok | ok | ok | ok | ok, but takes Live's lights (below) | ok | ok |
-| macOS | 2 | open | open | open | open | open | open | open | open |
+| macOS 15 (arm64) | 2 | ok | ok | ok | ok | ok | open | ok | MIDI ok, has no audio |
 | Linux | 3 | open | open | open | open | open | open | open | open |
 | Windows (VM) | 3 | open | open | open | open | open | open | open | open |
 
@@ -20,3 +20,10 @@ The checks and what "passes" means: [plan](../plans/2026-12-29-prototype.md), ta
 - MIDI names, the same for in and out: `Ableton Push 3 Live Port`, `Ableton Push 3 User Port`, `Ableton Push 3 External Port`.
 - Button lights work: the 16 at the screen stay blue (125), others are white (122) while pressed. All are dark after Ctrl-C.
 - **With Live open, the program takes over the lights.** Live goes on working, but its lights are gone until something in Live changes and Live sends them again. The screen is protected by the USB claim, the lights are not: both programs write to the same MIDI port. What we do about it: roadmap, phase 2.
+
+## macOS, Push 2, 2026-12-29
+
+- 600 frames in 20 seconds: 30.0 a second, 0 failed, slowest 17 ms.
+- The owner checked picture, pads, encoders with Swing, button lights, Ctrl-C and cable out: all as they should be.
+- MIDI names, the same for in and out: `Ableton Push 2 Live Port`, `Ableton Push 2 User Port`.
+- `nusb` gives **no serial number** for this Push 2, so its id is `usb:01.5`. That can change when it is plugged in again. Settings and pairings that are saved for one Push need another way to know it (phase 2).
