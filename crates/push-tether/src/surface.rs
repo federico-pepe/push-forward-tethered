@@ -11,17 +11,6 @@ use midir::{MidiInputConnection, MidiOutputConnection};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-/// Buttons that can have a light, of Push 2 and Push 3 together. A Push ignores those it lacks.
-fn buttons() -> impl Iterator<Item = u8> {
-    [3, 9, 15, 65]
-        .into_iter()
-        .chain(20..=63)
-        .chain(80..=83)
-        .chain(85..=95)
-        .chain(102..=113)
-        .chain(116..=119)
-}
-
 /// Whose are the lights in Live Mode? In User Mode the User port is ours in any case.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lights {
@@ -231,7 +220,7 @@ impl Surface {
         for note in 36..=99 {
             let _ = self.pad(note, 0);
         }
-        for cc in buttons() {
+        for cc in self.model.lights() {
             let _ = self.button(cc, 0);
         }
     }
@@ -427,7 +416,7 @@ mod tests {
                 .count()
         };
         assert_eq!(dark(0x90), 64);
-        assert_eq!(dark(0xB0), buttons().count());
+        assert_eq!(dark(0xB0), Model::Push3.lights().count());
     }
 
     #[test]
@@ -436,16 +425,5 @@ mod tests {
         s.ask_for(Mode::User).unwrap();
         let want = ("live", Mode::User.message().to_vec());
         assert_eq!(said.try_iter().collect::<Vec<_>>(), [want]);
-    }
-
-    #[test]
-    fn darkens_every_button_but_no_encoder() {
-        let all: Vec<u8> = buttons().collect();
-        for cc in [20, 27, 85, 102, 109] {
-            assert!(all.contains(&cc), "{cc}");
-        }
-        for cc in (70..=79).chain([14]) {
-            assert!(!all.contains(&cc), "{cc}");
-        }
     }
 }

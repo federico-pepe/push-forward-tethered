@@ -3,7 +3,8 @@ resolver = "3"
 members = ["crates/push-tether", "apps/proto"]
 
 [workspace.dependencies]
-push-draw = { git = "https://github.com/keremimo/push-forward", rev = "abe673d55d1d3bb9034c5483713f07263e52a09e" }
+push-draw = { git = "https://github.com/keremimo/push-forward", rev = "b52ff6ba3e615205b12c10ab2c4eedefeb119ee8" }
+push-map = { git = "https://github.com/keremimo/push-forward", rev = "b52ff6ba3e615205b12c10ab2c4eedefeb119ee8" }
 
 # panic unwinds: Drop darkens the LEDs
 [profile.release]

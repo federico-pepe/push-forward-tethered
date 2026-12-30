@@ -1,7 +1,7 @@
 //! Which MIDI input and output belong together, and to which Push. Never by a guess: the wrong pair
 //! would light one Push while another one is played.
 
-use crate::names::{Place, place};
+use crate::names::{Place, model, place};
 use crate::{Model, Role};
 use std::collections::HashSet;
 
@@ -72,7 +72,7 @@ pub fn pair(inputs: &[Named], outputs: &[Named]) -> Vec<Pair> {
         let pair = Pair {
             unit: place.unit.clone(),
             role,
-            model: Model::from_name(&place.unit),
+            model: model(&place.unit),
             input,
             output,
             ambiguous: unclear(&place),

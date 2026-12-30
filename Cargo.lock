@@ -492,15 +492,20 @@ dependencies = [
 [[package]]
 name = "push-draw"
 version = "0.1.0"
-source = "git+https://github.com/keremimo/push-forward?rev=abe673d55d1d3bb9034c5483713f07263e52a09e#abe673d55d1d3bb9034c5483713f07263e52a09e"
+source = "git+https://github.com/keremimo/push-forward?rev=b52ff6ba3e615205b12c10ab2c4eedefeb119ee8#b52ff6ba3e615205b12c10ab2c4eedefeb119ee8"
 dependencies = [
  "push-shm",
 ]
 
 [[package]]
+name = "push-map"
+version = "0.1.0"
+source = "git+https://github.com/keremimo/push-forward?rev=b52ff6ba3e615205b12c10ab2c4eedefeb119ee8#b52ff6ba3e615205b12c10ab2c4eedefeb119ee8"
+
+[[package]]
 name = "push-shm"
 version = "0.1.0"
-source = "git+https://github.com/keremimo/push-forward?rev=abe673d55d1d3bb9034c5483713f07263e52a09e#abe673d55d1d3bb9034c5483713f07263e52a09e"
+source = "git+https://github.com/keremimo/push-forward?rev=b52ff6ba3e615205b12c10ab2c4eedefeb119ee8#b52ff6ba3e615205b12c10ab2c4eedefeb119ee8"
 
 [[package]]
 name = "push-tether"
@@ -509,6 +514,7 @@ dependencies = [
  "midir",
  "nusb",
  "push-draw",
+ "push-map",
 ]
 
 [[package]]

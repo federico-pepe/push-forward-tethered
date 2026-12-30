@@ -82,7 +82,7 @@ pub fn decode(model: Model, bytes: &[u8]) -> Option<Event> {
             }
         }
         0xB0 if channel > 1 => expression(Expr::Slide, second?.into()),
-        0xB0 if is_encoder(model, first) => {
+        0xB0 if model.is_encoder(first) => {
             let value = i32::from(second?);
             let delta = if value < 64 { value } else { value - 128 };
             Some(Event::Encoder { cc: first, delta })
@@ -94,15 +94,6 @@ pub fn decode(model: Model, bytes: &[u8]) -> Option<Event> {
         0xD0 => expression(Expr::Pressure, first.into()),
         0xE0 if channel > 1 => expression(Expr::Bend, u16::from(first) | u16::from(second?) << 7),
         _ => None,
-    }
-}
-
-fn is_encoder(model: Model, cc: u8) -> bool {
-    match cc {
-        71..=79 | 14 => true,
-        15 => model == Model::Push2, // swing. Push 3: press on tempo
-        70 => model == Model::Push3, // jog wheel
-        _ => false,
     }
 }
 

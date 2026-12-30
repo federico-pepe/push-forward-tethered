@@ -10,3 +10,4 @@ publish = false
 midir = { version = "0.11.2", features = ["coremidi_send_timestamped"] }
 nusb = "0.2.11"
 push-draw.workspace = true
+push-map.workspace = true
