@@ -1,10 +1,14 @@
 [workspace]
 resolver = "3"
-members = ["crates/push-tether", "apps/proto"]
+members = ["crates/push-frame", "crates/push-tether", "apps/proto", "apps/screensim"]
 
 [workspace.dependencies]
 push-draw = { git = "https://github.com/keremimo/push-forward", rev = "b52ff6ba3e615205b12c10ab2c4eedefeb119ee8" }
 push-map = { git = "https://github.com/keremimo/push-forward", rev = "b52ff6ba3e615205b12c10ab2c4eedefeb119ee8" }
+
+# thousands of pictures: 25 s without. Checks for overflow stay on
+[profile.test]
+opt-level = 2
 
 # panic unwinds: Drop darkens the LEDs
 [profile.release]

@@ -33,3 +33,5 @@ Drawing comes from `push-draw` in `keremimo/push-forward`, named by git commit (
 ## Add-on protocol
 
 Add-ons in any language talk JSON lines over stdin and stdout. Existing add-ons must run unchanged. The Go code in `push-tethered-app/internal/host/procmod/` is the truth, not its docs.
+
+`crates/push-frame` is this protocol in Rust. Its tests compare it with recordings of the Go app (`crates/push-frame/tests/rec`, made by `tools/record`). Never edit a recording. A wanted difference goes into the test and into the table of the [phase 3 plan](plans/2026-12-30-phase-3-protocol-drawing.md), with its reason.
