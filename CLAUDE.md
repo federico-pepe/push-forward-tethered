@@ -35,3 +35,14 @@ Drawing comes from `push-draw` in `keremimo/push-forward`, named by git commit (
 Add-ons in any language talk JSON lines over stdin and stdout. Existing add-ons must run unchanged. The Go code in `push-tethered-app/internal/host/procmod/` is the truth, not its docs.
 
 `crates/push-frame` is this protocol in Rust. Its tests compare it with recordings of the Go app (`crates/push-frame/tests/rec`, made by `tools/record`). Never edit a recording. A wanted difference goes into the test and into the table of the [phase 3 plan](plans/2026-12-30-phase-3-protocol-drawing.md), with its reason.
+
+## Host
+
+`crates/push-host` runs add-ons, `apps/cli` is its command line. How it works and how it differs from the Go app: [phase 4 plan](plans/2026-12-30-phase-4-host.md). Rules:
+
+- Never open anything in the old folder `push-tethered-app` for writing. Tests use their own folder, never the real old or new one.
+- Never delete what is in an add-on's folder: add-ons save work of the user there. Replaced and uninstalled ones go to `old-add-ons`.
+- The threads of the MIDI system and of an add-on never wait: no file, no pipe, no terminal. `Say` must return at once.
+- Never hold the lock of the desk while an add-on closes: its last calls need it.
+- An add-on can crash, hang, or write without end. For each such fault, `crates/push-host/src/bin/test-addon.rs` has a mode and a test.
+- With real add-ons, but without a Push: `ADDONS=/one:/two cargo test -p push-host --test host -- --ignored --nocapture`. For `arrangement` set `ARRANGEMENT_ADDR=tcp:127.0.0.1:1`, else it looks for Live.

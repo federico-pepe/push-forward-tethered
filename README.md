@@ -4,7 +4,41 @@ PushForward for an Ableton Push 2 or Push 3 that is connected to a computer (con
 
 It replaces [push-tethered-app](https://github.com/federico-pepe/push-tethered-app), which is written in Go, and shares its drawing code with [PushForward](https://github.com/keremimo/push-forward).
 
-**Status: phase 3 of 9, the messages and the drawing for add-ons, is built. There is no app yet, only programs that try the parts:**
+**Status: phase 4 of 9. Add-ons run from the terminal. There is no app with windows yet.**
+
+## Run an add-on
+
+1. Connect the Push. A Push 3 must be in controller mode.
+2. Install the add-on: `push-forward-tethered install PATH`. `PATH` is a folder, a `.tar.gz` or a `.tgz`.
+3. Start it: `push-forward-tethered run ADD-ON`.
+4. Press Ctrl-C to end it. The lights go off.
+
+| Command | What it does |
+|---|---|
+| `push-forward-tethered run ADD-ON` | Runs an add-on. If only one is installed, you do not need its name |
+| `push-forward-tethered run ADD-ON --user-mode` | Runs it beside Live: Live does not light the pads or hear the buttons. To get the screen too, start this before Live. If Live's lights stay dark after it, press User twice |
+| `push-forward-tethered add-ons` | Shows what is installed |
+| `push-forward-tethered install PATH --replace` | Installs another version. Files that only the old one has, for example saved sequences, come along |
+| `push-forward-tethered uninstall ADD-ON` | Moves the add-on to `old-add-ons`. Its settings stay |
+| `push-forward-tethered devices` | Shows each connected Push |
+
+`push-forward-tethered help` shows all options: which Push, and where MIDI goes. To make the program, use `cargo build --release`. It is then in `target/release`.
+
+**MIDI.** An add-on that sends MIDI uses the port `PushForward Tethered`. MIDI for an add-on goes to `PushForward Tethered In`. macOS and Linux make these ports. On Windows, make them with loopMIDI first.
+
+**Settings.** Add-ons and what they save are in the folder `push-forward-tethered`:
+
+| System | Where |
+|---|---|
+| macOS | `~/Library/Application Support` |
+| Linux | `~/.config`, or `$XDG_CONFIG_HOME` |
+| Windows | `%AppData%` |
+
+The first start copies the add-ons and settings of `push-tethered-app`. The old folder does not change.
+
+**If an add-on stops**, the Push shows the reason, and the app goes on. If an add-on does not answer, its last picture stays with a message.
+
+## Programs that try the parts
 
 | Command | What it does |
 |---|---|
@@ -18,5 +52,6 @@ What works where: [prototype](docs/prototype-results.md), [hardware layer](docs/
 
 - [Roadmap](plans/2026-12-29-roadmap.md)
 - [Plan of the hardware layer](plans/2026-12-29-phase-2-hardware.md)
+- [Plan of the host and the add-ons](plans/2026-12-30-phase-4-host.md)
 - [Plan of the messages and the drawing](plans/2026-12-30-phase-3-protocol-drawing.md)
 - [Plan of the prototype](plans/2026-12-29-prototype.md)

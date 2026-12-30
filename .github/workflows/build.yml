@@ -30,7 +30,9 @@ jobs:
       - run: cargo build --release --locked
       - uses: actions/upload-artifact@v4
         with:
-          name: proto-${{ matrix.os }}
+          name: programs-${{ matrix.os }}
           path: |
             target/release/proto
             target/release/proto.exe
+            target/release/push-forward-tethered
+            target/release/push-forward-tethered.exe

@@ -1,0 +1,12 @@
+[package]
+name = "push-forward-tethered"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# termination: SIGTERM and SIGHUP too, else the lights stay on.
+# On Windows a closed window still ends us at once
+ctrlc = { version = "3", features = ["termination"] }
+push-host = { path = "../../crates/push-host" }
+push-tether = { path = "../../crates/push-tether" }
