@@ -1,5 +1,7 @@
 //! Names of MIDI ports. Each system writes them its own way.
 
+use crate::Model;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Role {
     Live,
@@ -102,6 +104,14 @@ fn unwrap(name: &str) -> Option<(u32, &str, bool)> {
     let (n, unit) = rest.split_once(" (")?;
     let whole = unit.strip_suffix(')');
     Some((n.parse().ok()?, whole.unwrap_or(unit), whole.is_none()))
+}
+
+/// From the name of a MIDI port.
+pub(crate) fn model(name: &str) -> Model {
+    match name.contains("Push 2") {
+        true => Model::Push2,
+        false => Model::Push3,
+    }
 }
 
 fn number(s: &str) -> bool {
