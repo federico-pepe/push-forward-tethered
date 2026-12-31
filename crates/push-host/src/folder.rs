@@ -45,6 +45,10 @@ impl Folder {
         Folder(path.into())
     }
 
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
     /// One folder for each add-on, named by its id.
     pub fn addons(&self) -> PathBuf {
         self.0.join(ADDONS)

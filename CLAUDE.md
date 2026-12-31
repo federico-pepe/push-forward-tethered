@@ -57,6 +57,17 @@ Add-ons in any language talk JSON lines over stdin and stdout. Existing add-ons 
 - `tests/recorded.rs` replays the Go modules. A wanted difference goes there and into the table of the [phase 6 plan](plans/2026-12-31-phase-6-modules.md), with its reason.
 - A module turns off exactly the notes that it turned on, also after a step, a rule or a page has changed.
 
+## Catalog, mirror and recording
+
+How they work: [phase 7 plan](plans/2026-12-31-phase-7-catalog-tools.md). For users and authors: [docs/catalog.md](docs/catalog.md). Rules:
+
+- Only `crates/push-catalog` uses the internet, and only after a command of the user. A request never has the name of the user, the computer or the Push in it.
+- Text and ids from the internet are not to be trusted: an id goes through `good_id` before it is in a path, text goes through `show` before it is on the terminal.
+- `crates/push-catalog` compiles for Windows on a Mac only without `rustls`. So `rustls` is for Linux alone.
+- `catalog/catalog.json` on `main` is what users get, at once. A change there is a release: look at the add-on first.
+- `crates/push-view` never holds up the Push: `show` does not wait for a browser, a disk or ffmpeg. The mirror listens on `127.0.0.1` only, and looks at `Host`.
+- No test asks the internet. Only tests with `--ignored` do.
+
 ## Helpers for add-ons
 
 `crates/push-addon` (Rust), `helpers/python`, `helpers/node` and `helpers/go` do the same. Guide: [docs/add-ons.md](docs/add-ons.md). Rules:

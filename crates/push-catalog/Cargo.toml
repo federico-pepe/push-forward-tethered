@@ -1,0 +1,21 @@
+[package]
+name = "push-catalog"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+push-frame = { path = "../push-frame" }
+push-host = { path = "../push-host" }
+sha2 = "0.10"
+
+# the system's own TLS. rustls has C in it: then `cargo clippy --target x86_64-pc-windows-msvc` fails
+# on a Mac (tried 2026-12-31)
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+ureq = { version = "3.6", default-features = false, features = ["native-tls-no-default"] }
+
+# no OpenSSL: its version differs from one Linux to the next
+[target.'cfg(not(any(windows, target_os = "macos")))'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider"] }

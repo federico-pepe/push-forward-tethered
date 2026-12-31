@@ -4,7 +4,7 @@ PushForward for an Ableton Push 2 or Push 3 that is connected to a computer (con
 
 It replaces [push-tethered-app](https://github.com/federico-pepe/push-tethered-app), which is written in Go, and shares its drawing code with [PushForward](https://github.com/keremimo/push-forward).
 
-**Status: phase 6 of 9. Add-ons run from the terminal, seven of them are built in, and there are helpers to write one. There is no app with windows yet.**
+**Status: phase 7 of 9. Add-ons run from the terminal, seven of them are built in, more come from a catalog, and there are helpers to write one. There is no app with windows yet.**
 
 ## Try it
 
@@ -13,7 +13,7 @@ Connect the Push. A Push 3 must be in controller mode. Then `push-forward-tether
 ## Run an add-on
 
 1. Connect the Push. A Push 3 must be in controller mode.
-2. Install the add-on: `push-forward-tethered install PATH`. `PATH` is a folder, a `.tar.gz` or a `.tgz`.
+2. Look at [the catalog](docs/catalog.md): `push-forward-tethered catalog`. Then install an add-on: `push-forward-tethered install ADD-ON`.
 3. Start it: `push-forward-tethered run ADD-ON`.
 4. Press Ctrl-C to end it. The lights go off.
 
@@ -22,13 +22,23 @@ Connect the Push. A Push 3 must be in controller mode. Then `push-forward-tether
 | `push-forward-tethered run ADD-ON` | Runs an add-on or a built-in module. If only one add-on is installed, you do not need its name |
 | `push-forward-tethered run ADD-ON --user-mode` | Runs it beside Live: Live does not light the pads or hear the buttons. To get the screen too, start this before Live. If Live's lights stay dark after it, press User twice |
 | `push-forward-tethered add-ons` | Shows the built-in modules and what is installed |
+| `push-forward-tethered install PATH` | Installs an add-on that is not in the catalog. `PATH` is a folder, a `.tar.gz` or a `.tgz` |
 | `push-forward-tethered install PATH --replace` | Installs another version. Files that only the old one has, for example saved sequences, come along |
+| `push-forward-tethered update` | Shows which add-ons have a newer version in the catalog. It changes nothing |
+| `push-forward-tethered update ADD-ON` | Installs the newer version. Files that you or the add-on made stay. The version before goes to `old-add-ons` |
 | `push-forward-tethered uninstall ADD-ON` | Moves the add-on to `old-add-ons`. Its settings stay |
 | `push-forward-tethered devices` | Shows each connected Push |
+| `push-forward-tethered version --check` | Asks GitHub if there is a newer version of this program |
 
 `push-forward-tethered help` shows all options: which Push, and where MIDI goes. To make the program, use `cargo build --release`. It is then in `target/release`.
 
 **MIDI.** An add-on that sends MIDI uses the port `PushForward Tethered`. MIDI for an add-on goes to `PushForward Tethered In`. macOS and Linux make these ports. On Windows, make them with loopMIDI first.
+
+**See the screen on the computer.** Add `--mirror` to `run`. Then open the address that the program shows in a browser. Only this computer can open it. If another program uses port 7790, give another one: `--mirror 8000`.
+
+**Record the screen.** Add `--record FILE` to `run`. The name must end in `.gif`, `.mp4` or `.mov`. For `.mp4` and `.mov`, install [ffmpeg](https://ffmpeg.org) first. Press Ctrl-C to end the recording. If you close the window of the terminal, a video can be damaged. A `.gif` can become large: 20 MB or more for each minute with much movement. A file that exists is never written over.
+
+**Internet.** Only `catalog`, `install ADD-ON`, `update` and `version --check` use the internet.
 
 **Settings.** Add-ons and what they save are in the folder `push-forward-tethered`:
 
@@ -54,12 +64,14 @@ Use Python, Node, Go, Rust, or another language that reads and writes lines. Sta
 | `cargo run --release -p proto -- run` | Test picture, controls and lights. With `--user-mode` it runs beside Live |
 | `cargo run --release -p proto -- flash --device ID` | The screen of this Push flashes. With `--out N`: the pads behind MIDI output N |
 | `cargo run --release -p proto -- ports` | MIDI ports for other programs. With `--external`: the MIDI sockets of a Push 3 |
+| `cargo run --release -p proto -- listen` | Each MIDI message that a Push sends, with its time. It sends nothing |
 | `cargo run -p screensim -- -scene controls -out a.png` | Draws a test picture into a file. Needs no Push. `-list-scenes` shows the names, `-ops FILE` draws the answer of an add-on, and `-module ID -page N` a page of a built-in module |
 
 What works where: [prototype](docs/prototype-results.md), [hardware layer](docs/hardware-results.md).
 
 - [Roadmap](plans/2026-12-29-roadmap.md)
 - [Plan of the hardware layer](plans/2026-12-29-phase-2-hardware.md)
+- [Plan of the catalog and the tools](plans/2026-12-31-phase-7-catalog-tools.md)
 - [Plan of the built-in modules](plans/2026-12-31-phase-6-modules.md)
 - [Plan of the helpers and examples](plans/2026-12-31-phase-5-helpers.md)
 - [Plan of the host and the add-ons](plans/2026-12-30-phase-4-host.md)

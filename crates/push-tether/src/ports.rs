@@ -111,6 +111,11 @@ impl In {
         In::attach(&pair.input, on)
     }
 
+    /// What a control or socket of a Push sends, as it comes in. Only to look at: not for an add-on.
+    pub fn listen(pair: &Pair, on: impl FnMut(&[u8]) + Send + 'static) -> Result<In, MidiError> {
+        In::attach(&pair.input, on)
+    }
+
     fn attach(port: &Named, on: impl FnMut(&[u8]) + Send + 'static) -> Result<In, MidiError> {
         Ok(In {
             _input: connect_in(port, on)?,
