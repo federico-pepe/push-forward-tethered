@@ -651,7 +651,10 @@ name = "push-forward-tethered"
 version = "0.1.0"
 dependencies = [
  "ctrlc",
+ "push-draw",
+ "push-frame",
  "push-host",
+ "push-modules",
  "push-tether",
 ]
 
@@ -680,6 +683,17 @@ dependencies = [
 name = "push-map"
 version = "0.1.0"
 source = "git+https://github.com/keremimo/push-forward?rev=b52ff6ba3e615205b12c10ab2c4eedefeb119ee8#b52ff6ba3e615205b12c10ab2c4eedefeb119ee8"
+
+[[package]]
+name = "push-modules"
+version = "1.0.0"
+dependencies = [
+ "push-addon",
+ "push-draw",
+ "push-frame",
+ "push-map",
+ "serde_json",
+]
 
 [[package]]
 name = "push-shm"
@@ -753,8 +767,10 @@ name = "screensim"
 version = "0.1.0"
 dependencies = [
  "png",
+ "push-addon",
  "push-draw",
  "push-frame",
+ "push-modules",
 ]
 
 [[package]]

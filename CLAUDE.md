@@ -47,11 +47,21 @@ Add-ons in any language talk JSON lines over stdin and stdout. Existing add-ons 
 - An add-on can crash, hang, or write without end. For each such fault, `crates/push-host/src/bin/test-addon.rs` has a mode and a test.
 - With real add-ons, but without a Push: `ADDONS=/one:/two cargo test -p push-host --test host -- --ignored --nocapture`. For `arrangement` set `ARRANGEMENT_ADDR=tcp:127.0.0.1:1`, else it looks for Live.
 
+## Built-in modules
+
+`crates/push-modules`, for users: [docs/modules.md](docs/modules.md). Rules:
+
+- A module is a process: the app starts itself with `module ID`. Never run one inside the host. `apps/cli` says so before it reads any other word, and the app with windows must do the same before it opens one.
+- The host knows no module by name. It gets the list (`BuiltIn`) and the reserved ids from the app.
+- An id never changes: the saved settings have it in their file name.
+- `tests/recorded.rs` replays the Go modules. A wanted difference goes there and into the table of the [phase 6 plan](plans/2026-12-31-phase-6-modules.md), with its reason.
+- A module turns off exactly the notes that it turned on, also after a step, a rule or a page has changed.
+
 ## Helpers for add-ons
 
 `crates/push-addon` (Rust), `helpers/python`, `helpers/node` and `helpers/go` do the same. Guide: [docs/add-ons.md](docs/add-ons.md). Rules:
 
-- Change one, change all, and the probe of each (`crates/push-addon/src/bin/probe.rs`, `tests/probes`). `cargo test -p push-addon --test four` starts all four and compares each line. It needs Python, Node and Go. `WITHOUT=go,node` leaves languages out, `PYTHON=/usr/bin/python3` takes another one.
+- Change one, change all (only `Addon::refused` is in Rust alone, by decision), and the probe of each (`crates/push-addon/src/bin/probe.rs`, `tests/probes`). `cargo test -p push-addon --test four` starts all four and compares each line. It needs Python, Node and Go. `WITHOUT=go,node` leaves languages out, `PYTHON=/usr/bin/python3` takes another one.
 - No packages: Python 3.9, Node 18 and Go 1.22 with their standard libraries.
 - The tables of colors and buttons, and the copies of the helpers in `examples/`, are made: `WRITE=1 cargo test -p push-addon --test tables`. Never edit them.
 - A new operation or message goes into `push-frame`, all four helpers, [docs/protocol.md](docs/protocol.md) and [docs/add-ons.md](docs/add-ons.md).

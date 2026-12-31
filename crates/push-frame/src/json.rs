@@ -297,6 +297,13 @@ pub fn one_line(s: &str) -> Result<String, Bad> {
     Ok(out)
 }
 
+/// `s` as a JSON string, with its quotes.
+pub fn quoted(s: &str) -> String {
+    let mut out = String::new();
+    let _ = write_str(s, &mut out); // text takes all
+    out
+}
+
 pub(crate) fn write_str(s: &str, out: &mut String) -> fmt::Result {
     out.push('"');
     for c in s.chars() {

@@ -605,10 +605,16 @@ func recordMessages(out *file, here string) {
 
 func main() {
 	if len(os.Args) < 3 {
-		fmt.Fprintln(os.Stderr, "usage: record OUT_DIR SCRIPT_DIR [ADDON_DIR...]")
+		fmt.Fprintln(os.Stderr, "usage: record OUT_DIR SCRIPT_DIR [ADDON_DIR...]\n       record OUT_DIR modules")
 		os.Exit(2)
 	}
 	dir := os.Args[1]
+	if os.Args[2] == "modules" {
+		f := create(dir, "modules.txt")
+		recordModules(f)
+		f.close()
+		return
+	}
 	run := func(name string, fn func(*file)) {
 		f := create(dir, name)
 		fn(f)

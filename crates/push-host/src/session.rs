@@ -3,7 +3,7 @@
 use crate::child::lock;
 use crate::desk::{Desk, Say};
 use crate::folder::Folder;
-use crate::host::{Host, ears};
+use crate::host::{BuiltIn, Host, ears};
 use crate::pick::{choose_midi, choose_screen, open_screen, same_push};
 use crate::wires::{OpenIn, OpenOut, Port, Sounds, our_in, our_out};
 use push_draw::Canvas;
@@ -37,6 +37,7 @@ pub struct Options {
 /// Until `stop`, or until the Push is gone. An add-on that ends does not end this.
 pub fn run(
     folder: Folder,
+    built_in: Vec<BuiltIn>,
     options: &Options,
     stop: &AtomicBool,
     say: Say,
@@ -60,7 +61,16 @@ pub fn run(
     let desk = Desk::new(surface, &controls.unit, say.clone());
     let sounds = Sounds::new(output(&options.midi_out, &controls, say.clone()));
     let open_in = input(&options.midi_in, &controls, say.clone());
-    let mut host = Host::new(folder, desk, ears, sounds, open_in, &unit.id, say.clone());
+    let mut host = Host::new(
+        folder,
+        built_in,
+        desk,
+        ears,
+        sounds,
+        open_in,
+        &unit.id,
+        say.clone(),
+    );
     if options.user_mode {
         host.keep_user_mode();
     }

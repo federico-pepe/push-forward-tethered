@@ -36,7 +36,8 @@ const LIMITS: Limits = Limits {
 };
 
 /// By name, and why the others are no add-ons.
-pub fn installed(folder: &Folder) -> (Vec<Addon>, Vec<String>) {
+/// `reserved`: ids of the built-in ones. An installed one with such an id would never start.
+pub fn installed(folder: &Folder, reserved: &[&str]) -> (Vec<Addon>, Vec<String>) {
     let (mut good, mut bad) = (Vec::new(), Vec::new());
     let items = match fs::read_dir(folder.addons()) {
         Ok(items) => items,
@@ -49,6 +50,9 @@ pub fn installed(folder: &Folder) -> (Vec<Addon>, Vec<String>) {
             continue;
         }
         match Manifest::read(&dir) {
+            Ok(m) if is_reserved(&m.id, reserved) => {
+                bad.push(format!("{}: {}", dir.display(), taken(&m.id)));
+            }
             Ok(manifest) if name == *manifest.id => good.push(Addon { manifest, dir }),
             Ok(m) => bad.push(format!("{}: its id is {:?}", dir.display(), m.id)),
             Err(why) => bad.push(why),
@@ -59,15 +63,30 @@ pub fn installed(folder: &Folder) -> (Vec<Addon>, Vec<String>) {
     (good, bad)
 }
 
-/// `from`: a folder, or a `.tar.gz` or `.tgz`.
-pub fn install(folder: &Folder, from: &Path, replace: bool) -> Result<Installed, String> {
-    install_within(folder, from, replace, LIMITS)
+/// Without capitals: "Seq" and "seq" have the same settings file on macOS and Windows.
+fn is_reserved(id: &str, reserved: &[&str]) -> bool {
+    reserved.iter().any(|r| r.eq_ignore_ascii_case(id))
+}
+
+fn taken(id: &str) -> String {
+    format!("the app has a module {id:?} of its own. The add-on needs another id")
+}
+
+/// `from`: a folder, or a `.tar.gz` or `.tgz`. `reserved`: as for [`installed`].
+pub fn install(
+    folder: &Folder,
+    from: &Path,
+    replace: bool,
+    reserved: &[&str],
+) -> Result<Installed, String> {
+    install_within(folder, from, replace, reserved, LIMITS)
 }
 
 fn install_within(
     folder: &Folder,
     from: &Path,
     replace: bool,
+    reserved: &[&str],
     limits: Limits,
 ) -> Result<Installed, String> {
     let addons = folder.addons();
@@ -96,6 +115,9 @@ fn install_within(
         return Err(format!("{}: no manifest.json in it", from.display()));
     }
     let manifest = Manifest::read(&new)?;
+    if is_reserved(&manifest.id, reserved) {
+        return Err(taken(&manifest.id));
+    }
     let to = addons.join(&manifest.id);
     let mut old = None;
     if to.exists() {
@@ -298,7 +320,7 @@ mod tests {
     }
 
     fn ids(folder: &Folder) -> Vec<String> {
-        let (good, _) = installed(folder);
+        let (good, _) = installed(folder, &[]);
         good.into_iter().map(|a| a.manifest.id).collect()
     }
 
@@ -315,10 +337,10 @@ mod tests {
         let t = Temp::new();
         let folder = Folder::at(t.0.join("f"));
         addon(&t.0.join("src"), "gridseq", "1");
-        let done = install(&folder, &t.0.join("src"), false).unwrap();
+        let done = install(&folder, &t.0.join("src"), false, &[]).unwrap();
         assert_eq!((&*done.manifest.id, done.old), ("gridseq", None));
         assert_eq!(ids(&folder), ["gridseq"]);
-        let why = install(&folder, &t.0.join("src"), false).unwrap_err();
+        let why = install(&folder, &t.0.join("src"), false, &[]).unwrap_err();
         assert!(why.contains("--replace"), "{why}");
         assert!(clean(&folder));
         assert!(t.0.join("src/run.py").exists());
@@ -331,11 +353,11 @@ mod tests {
         addon(&t.0.join("one"), "gridseq", "1");
         addon(&t.0.join("two"), "gridseq", "2");
         write(t.0.join("two/sequences/new.json"), "new");
-        install(&folder, &t.0.join("one"), false).unwrap();
+        install(&folder, &t.0.join("one"), false, &[]).unwrap();
         let dir = folder.addons().join("gridseq");
         write(dir.join("sequences/mine.json"), "mine");
         write(dir.join("__pycache__/run.pyc"), "old");
-        let old = install(&folder, &t.0.join("two"), true)
+        let old = install(&folder, &t.0.join("two"), true, &[])
             .unwrap()
             .old
             .unwrap();
@@ -354,9 +376,9 @@ mod tests {
         let t = Temp::new();
         let folder = Folder::at(t.0.join("f"));
         addon(&t.0.join("one"), "gridseq", "1");
-        install(&folder, &t.0.join("one"), false).unwrap();
+        install(&folder, &t.0.join("one"), false, &[]).unwrap();
         write(t.0.join("two/manifest.json"), "{\"id\":\"gridseq\"");
-        assert!(install(&folder, &t.0.join("two"), true).is_err());
+        assert!(install(&folder, &t.0.join("two"), true, &[]).is_err());
         assert!(folder.addons().join("gridseq/run.py").exists());
         assert!(clean(&folder) && !folder.old_addons().exists());
     }
@@ -367,7 +389,7 @@ mod tests {
         let folder = Folder::at(t.0.join("f"));
         addon(&t.0.join("one"), "gridseq", "1");
         for n in 1..=2 {
-            install(&folder, &t.0.join("one"), false).unwrap();
+            install(&folder, &t.0.join("one"), false, &[]).unwrap();
             let to = uninstall(&folder, "gridseq").unwrap();
             assert_eq!(to, folder.old_addons().join(format!("gridseq-{n}")));
             assert!(to.join("run.py").exists());
@@ -382,15 +404,30 @@ mod tests {
     fn bad_ones_do_not_hide_good_ones() {
         let t = Temp::new();
         let folder = Folder::at(&t.0);
-        assert!(installed(&folder).0.is_empty());
+        assert!(installed(&folder, &[]).0.is_empty());
         addon(&folder.addons().join("good"), "good", "1");
         addon(&folder.addons().join("other-name"), "good", "1");
         addon(&folder.addons().join(".new-7"), "seven", "1");
         write(folder.addons().join("empty/x"), "");
         write(folder.addons().join(".DS_Store"), "");
-        let (good, bad) = installed(&folder);
+        let (good, bad) = installed(&folder, &[]);
         assert_eq!((good.len(), bad.len()), (1, 2), "{bad:?}");
         assert!(good[0].dir.ends_with("good"));
+    }
+
+    #[test]
+    fn an_addon_cannot_take_a_reserved_name() {
+        let t = Temp::new();
+        let folder = Folder::at(t.0.join("f"));
+        addon(&t.0.join("src"), "Seq", "1");
+        let why = install(&folder, &t.0.join("src"), false, &["seq"]).unwrap_err();
+        assert!(why.contains("another id"), "{why}");
+        assert!(clean(&folder) && !folder.addons().join("Seq").exists());
+        // there from before
+        addon(&folder.addons().join("seq"), "seq", "1");
+        let (good, bad) = installed(&folder, &["seq"]);
+        assert!(good.is_empty() && bad[0].contains("another id"), "{bad:?}");
+        uninstall(&folder, "seq").unwrap();
     }
 
     #[test]
@@ -398,7 +435,7 @@ mod tests {
         let t = Temp::new();
         let folder = Folder::at(t.0.join("f"));
         write(t.0.join("manifest.json"), &manifest("x", "1"));
-        assert!(install(&folder, &t.0, false).is_err());
+        assert!(install(&folder, &t.0, false, &[]).is_err());
     }
 
     #[test]
@@ -418,7 +455,7 @@ mod tests {
                     ("x-v1/l", EntryType::Symlink, "/etc/hosts"),
                 ][..if around == "x-v1/" { 4 } else { 3 }],
             );
-            let done = install(&folder, &path, false).unwrap();
+            let done = install(&folder, &path, false, &[]).unwrap();
             assert_eq!(done.left_out.len(), usize::from(around == "x-v1/"));
             let bin = folder.addons().join("x/bin/x");
             assert_eq!(fs::read_to_string(&bin).unwrap(), "program");
@@ -455,7 +492,7 @@ mod tests {
             both.extend(gz.finish().unwrap());
         }
         fs::write(&path, both).unwrap();
-        install(&folder, &path, false).unwrap();
+        install(&folder, &path, false, &[]).unwrap();
         assert!(folder.addons().join("x/run.py").exists());
     }
 
@@ -473,7 +510,7 @@ mod tests {
                     (bad, EntryType::Regular, "bad"),
                 ],
             );
-            let why = install(&folder, &path, false).unwrap_err();
+            let why = install(&folder, &path, false, &[]).unwrap_err();
             assert!(why.contains("leads out"), "{bad}: {why}");
             assert!(clean(&folder) && ids(&folder).is_empty());
         }
@@ -493,13 +530,13 @@ mod tests {
         archive(&path, &all);
         let within = |bytes, files| {
             let limits = Limits { bytes, files };
-            install_within(&folder, &path, true, limits)
+            install_within(&folder, &path, true, &[], limits)
         };
         assert!(within(4000, 10).is_err());
         assert!(within(1 << 20, 1).is_err());
         assert!(within(1 << 20, 2).is_ok());
         write(t.0.join("a.zip"), "x");
-        assert!(install(&folder, &t.0.join("a.zip"), false).is_err());
-        assert!(install(&folder, &t.0.join("nothing"), false).is_err());
+        assert!(install(&folder, &t.0.join("a.zip"), false, &[]).is_err());
+        assert!(install(&folder, &t.0.join("nothing"), false, &[]).is_err());
     }
 }

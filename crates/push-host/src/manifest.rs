@@ -56,6 +56,25 @@ pub fn good_id(id: &str) -> bool {
 }
 
 impl Manifest {
+    /// Of an add-on that is a part of the app.
+    pub fn built_in(
+        (id, name): (&str, &str),
+        version: &str,
+        description: &str,
+        needs_midi_out: bool,
+        needs_midi_in: bool,
+    ) -> Manifest {
+        Manifest {
+            id: id.into(),
+            name: name.into(),
+            version: version.into(),
+            description: description.into(),
+            needs_midi_out,
+            needs_midi_in,
+            ..Manifest::default()
+        }
+    }
+
     pub fn read(dir: &Path) -> Result<Manifest, String> {
         let bytes = std::fs::read(dir.join("manifest.json"))
             .map_err(|e| format!("{}: {e}", dir.join("manifest.json").display()))?;

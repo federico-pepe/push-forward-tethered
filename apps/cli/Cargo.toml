@@ -9,4 +9,9 @@ publish = false
 # On Windows a closed window still ends us at once
 ctrlc = { version = "3", features = ["termination"] }
 push-host = { path = "../../crates/push-host" }
+push-modules = { path = "../../crates/push-modules" }
 push-tether = { path = "../../crates/push-tether" }
+
+[dev-dependencies]
+push-draw.workspace = true
+push-frame = { path = "../../crates/push-frame" }
