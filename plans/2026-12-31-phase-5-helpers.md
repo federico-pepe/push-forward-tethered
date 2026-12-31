@@ -202,7 +202,7 @@ Ids: `example-python`, `example-node`, `example-go`, `example-rust`. Python and 
 
 - [x] **Step 1:** macOS, Push 3 or Push 2: install and run the four examples. Look: same picture in all four, knobs turn, pads light in the color of the knob, Play lights green, dark after Ctrl-C.
 - [x] **Step 2:** Turn a knob, Ctrl-C, start again. Look: the value is back.
-- [ ] **Step 3:** GitHub build (Linux x86, Linux ARM, Windows), when the owner says so.
+- [x] **Step 3:** GitHub build (Linux x86, Linux ARM, Windows), when the owner says so. All pass on 2026-12-31.
 - [x] **Step 4:** Write the results into `docs/hardware-results.md`, and mark phase 5 in the roadmap as done. Linux and Windows with a Push wait for phase 8, as in phase 4.
 
 **Done when:** the four examples draw the same picture and answer the same presses, in the test and on a Push.
