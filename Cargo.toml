@@ -2,6 +2,11 @@
 resolver = "3"
 members = ["examples/example-rust", "crates/push-addon", "crates/push-catalog", "crates/push-center", "crates/push-frame", "crates/push-host", "crates/push-modules", "crates/push-tether", "crates/push-view", "apps/cli", "apps/proto", "apps/screensim", "apps/window"]
 
+# the one place of the version. Its tag is "v" plus this
+[workspace.package]
+version = "0.1.0-beta"
+license = "MIT"
+
 [workspace.dependencies]
 push-draw = { git = "https://github.com/keremimo/push-forward", rev = "b52ff6ba3e615205b12c10ab2c4eedefeb119ee8" }
 push-map = { git = "https://github.com/keremimo/push-forward", rev = "b52ff6ba3e615205b12c10ab2c4eedefeb119ee8" }

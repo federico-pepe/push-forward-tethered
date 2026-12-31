@@ -1,0 +1,2 @@
+# The user in front of the computer can open the USB of a Push. Below 73, else uaccess does nothing.
+SUBSYSTEM=="usb", ATTR{idVendor}=="2982", TAG+="uaccess"

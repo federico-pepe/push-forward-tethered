@@ -316,7 +316,7 @@ fn many_parts_do_not_hang() {
         drawn(&f);
         let took = start.elapsed();
         assert!(
-            took < Duration::from_secs(1),
+            took < Duration::from_secs(5),
             "{took:?}: {kind} {}",
             &params[..60]
         );

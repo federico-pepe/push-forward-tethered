@@ -32,6 +32,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         uninstall,
         set_check,
         log,
+        licenses,
         open_page
     ]
 }
@@ -234,6 +235,12 @@ async fn set_check(on: bool) -> Answer<()> {
 #[tauri::command]
 async fn log(seen: u64) -> Answer<Vec<Line>> {
     work(move |c| Ok(c.log(seen))).await
+}
+
+/// Made by tools/licenses.sh.
+#[tauri::command]
+async fn licenses() -> &'static str {
+    include_str!("../licenses.txt")
 }
 
 #[tauri::command]

@@ -9,5 +9,26 @@
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
     }
   },
-  "bundle": { "active": false, "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"] }
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
+    "category": "Music",
+    "publisher": "PushForward",
+    "homepage": "https://github.com/federico-pepe/push-forward-tethered",
+    "copyright": "MIT License",
+    "shortDescription": "Runs add-ons on a Push 2 or Push 3",
+    "macOS": { "signingIdentity": "-", "minimumSystemVersion": "11.0" },
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser", "installerHooks": "installer/hooks.nsh" }
+    },
+    "linux": {
+      "deb": {
+        "section": "sound",
+        "depends": ["libc6 (>= 2.35)", "libasound2t64 | libasound2"],
+        "files": { "/usr/lib/udev/rules.d/70-pushforward-tethered.rules": "installer/70-pushforward-tethered.rules" },
+        "postInstallScript": "installer/postinst.sh"
+      }
+    }
+  }
 }

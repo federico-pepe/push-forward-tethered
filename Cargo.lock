@@ -2839,7 +2839,7 @@ dependencies = [
 
 [[package]]
 name = "push-forward-tethered"
-version = "0.1.0"
+version = "0.1.0-beta"
 dependencies = [
  "ctrlc",
  "flate2",
@@ -2856,7 +2856,7 @@ dependencies = [
 
 [[package]]
 name = "push-forward-tethered-app"
-version = "0.1.0"
+version = "0.1.0-beta"
 dependencies = [
  "ctrlc",
  "push-center",

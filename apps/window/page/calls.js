@@ -21,6 +21,7 @@ export const installAgain = () => invoke("install_again");
 export const uninstall = (id) => invoke("uninstall", { id });
 export const setCheck = (on) => invoke("set_check", { on });
 export const log = (seen) => invoke("log", { seen });
+export const licenses = () => invoke("licenses");
 export const openPage = (address) => invoke("open_page", { address });
 
 export const onNews = (then) => window.__TAURI__.event.listen("news", then);

@@ -1,12 +1,13 @@
 [package]
 name = "push-forward-tethered-app"
-version = "0.1.0"
+version.workspace = true
+license.workspace = true
 edition = "2024"
 rust-version = "1.92"
 publish = false
 
 [build-dependencies]
-tauri-build = { version = "2.8", default-features = false }
+tauri-build = { version = "2.8", default-features = false , features = [] }
 
 [features]
 # for tools/ways-out.sh: a Push that is not there. Never in a release
@@ -21,7 +22,7 @@ push-tether = { path = "../../crates/push-tether" }
 # not tauri-plugin-dialog: 2.8 has another GTK than tauri 2.13, and 2.9 needs Rust 1.94
 rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
 serde = { version = "1", features = ["derive"] }
-tauri = "2.13"
+tauri = { version = "2.13", features = [] }
 tauri-plugin-single-instance = "2.5"
 
 [dev-dependencies]

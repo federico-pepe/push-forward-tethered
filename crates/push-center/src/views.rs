@@ -56,6 +56,8 @@ pub struct PushView {
     pub keep_user_mode: bool,
     pub in_user_mode: bool,
     pub has_screen: bool,
+    /// We may not open the screen. This line for a terminal changes that.
+    pub allow: Option<String>,
     pub has_live: bool,
     /// None: this model has none.
     pub sockets: Option<Sockets>,

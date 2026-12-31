@@ -1,0 +1,76 @@
+Software of others in PushForward Tethered. Made by tools/licenses.sh from about.hbs, do not change it by hand.
+The app itself has the MIT License: https://github.com/federico-pepe/push-forward-tethered
+
+-------------------------------------------------------------------------------
+Tamzen, a font
+
+Tamzen: Copyright 2011 Suraj N. Kurapati <https://github.com/sunaku/tamzen-font>
+Tamsyn, which it is made from: Copyright 2010 Scott Fial <http://www.fial.com/~scott/tamsyn-font/>
+
+Tamzen font is free. You are hereby granted permission to use, copy, modify, and
+distribute it as you see fit.
+
+Tamzen font is provided "as is" without any express or implied warranty.
+
+The author makes no representations about the suitability of this font for a
+particular purpose.
+
+In no event will the author be held liable for damages arising from the use of
+this font.
+
+-------------------------------------------------------------------------------
+Go: parts of its library, here in Rust, and basicfont of golang.org/x/image (BSD-3-Clause)
+
+Copyright 2009 The Go Authors.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google LLC nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+-------------------------------------------------------------------------------
+The library of Rust (MIT OR Apache-2.0)
+
+Copyright (c) The Rust Project Contributors. The text of both licenses is below, with other parts.
+Parts of it are from others: https://github.com/rust-lang/rust/blob/1.92.0/COPYRIGHT
+
+-------------------------------------------------------------------------------
+Only in the .AppImage: WebKitGTK, GTK, GLib and the libraries that they need
+
+They are the ones of Ubuntu 22.04, not changed. WebKitGTK, GTK and GLib have the GNU Lesser General Public
+License, version 2 or 2.1: https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html
+Their source: https://packages.ubuntu.com/source/jammy/webkit2gtk and the pages of the others there.
+To use other versions: unpack with --appimage-extract, replace the files in usr/lib, start AppRun.
+The .deb and the packages for macOS and Windows use the ones of the system.
+
+{{#each licenses}}
+-------------------------------------------------------------------------------
+{{{name}}}, for:
+{{#each used_by}}
+  {{{crate.name}}} {{{crate.version}}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

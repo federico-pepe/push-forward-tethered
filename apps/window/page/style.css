@@ -86,4 +86,6 @@ dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .grid > p { grid-column: 1 / -1; }
 .grid .card { gap: 6px; }
 .grid .card .row { margin-top: auto; justify-content: flex-end; }
-#lines { flex: 1; min-height: 200px; margin: 0; overflow: auto; font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#lines, #texts { flex: 1; min-height: 200px; margin: 0; overflow: auto; font: 11px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+textarea.code { display: block; width: 100%; margin: 6px 0; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); color: var(--text); font: 12px/1.4 ui-monospace, monospace; resize: none; user-select: text; -webkit-user-select: text; }

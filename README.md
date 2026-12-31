@@ -1,16 +1,31 @@
 # push-forward-tethered
 
-PushForward for an Ableton Push 2 or Push 3 that is connected to a computer (controller mode). It runs add-ons on the Push: small programs that draw the screen, handle the controls and light the pads.
+An app for macOS, Windows and Linux that runs add-ons on an Ableton Push 2, or on a Push 3 in controller mode. An add-on is a small program that draws the screen, handles the controls and lights the pads: a sequencer, a pointer, a view of an arrangement. It works without Ableton Live, or beside it.
 
-It replaces [push-tethered-app](https://github.com/federico-pepe/push-tethered-app), which is written in Go, and shares its drawing code with [PushForward](https://github.com/keremimo/push-forward).
+This project is not made or supported by Ableton.
 
-**Status: phase 8 of 9. There is an app with a window, and a program for the terminal. Seven add-ons are built in, more come from a catalog, and there are helpers to write one. There is no installer yet.**
+## Get the app
 
-## The app
+Download it from the [releases](https://github.com/federico-pepe/push-forward-tethered/releases). It works by itself: you install nothing else.
 
-`cargo build --release` makes it: `target/release/push-forward-tethered-app`. On macOS, `tools/app.sh` then puts it into a folder that the Finder starts. On Linux, the build needs the package `libwebkit2gtk-4.1-dev`. How to use it: [docs/app.md](docs/app.md).
+**The app has no signature, so macOS and Windows warn you at the first start.** What they say and what to do: [install.md](docs/install.md). How to use the app: [app.md](docs/app.md).
 
-The rest of this page is about the program for the terminal.
+It replaces [push-tethered-app](https://github.com/federico-pepe/push-tethered-app). Its add-ons and settings come along at the first start. For a Push 3 that runs without a computer, see [PushForward](https://github.com/keremimo/push-forward). The two share their drawing code.
+
+| Guide | |
+|---|---|
+| [The app](docs/app.md) | Two Pushes, Live, MIDI, recording, and what to do if something does not work |
+| [Built-in add-ons](docs/modules.md) | Seven that you have from the start |
+| [Catalog](docs/catalog.md) | How to get more, and how to publish yours |
+| [Write an add-on](docs/add-ons.md) | In Python, Node, Go or Rust |
+| [How a Push works](docs/hardware/README.md) | What we measured: screen, lights, controls, Live |
+| [Changes](CHANGELOG.md) | |
+
+The rest of this page is for the terminal and for work on the app.
+
+## Build it
+
+With Rust 1.92: `cargo build --release`. The app is then `target/release/push-forward-tethered-app`, and the program for the terminal is `target/release/push-forward-tethered`. On Linux, install `libasound2-dev` and `libwebkit2gtk-4.1-dev` first. `tools/package.sh` makes the package for this system in `dist/`. The program for the terminal is not in the packages.
 
 ## Try it
 
@@ -36,7 +51,7 @@ Connect the Push. A Push 3 must be in controller mode. Then `push-forward-tether
 | `push-forward-tethered devices` | Shows each connected Push |
 | `push-forward-tethered version --check` | Asks GitHub if there is a newer version of this program |
 
-`push-forward-tethered help` shows all options: which Push, and where MIDI goes. To make the program, use `cargo build --release`. It is then in `target/release`.
+`push-forward-tethered help` shows all options: which Push, and where MIDI goes.
 
 **MIDI.** An add-on that sends MIDI uses the port `PushForward Tethered`. MIDI for an add-on goes to `PushForward Tethered In`. macOS and Linux make these ports. On Windows, make them with loopMIDI first.
 
