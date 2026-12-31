@@ -21,9 +21,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: ALSA headers
+      - name: ALSA and WebKitGTK headers
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libwebkit2gtk-4.1-dev pkg-config
       # the oldest versions that the helpers for add-ons promise
       - uses: actions/setup-python@v7
         with:
@@ -39,7 +39,13 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: cargo build --release --locked
+      - name: The programs need nothing but the system
+        shell: bash
+        run: |
+          end=""; [ "$RUNNER_OS" = Windows ] && end=.exe
+          tools/only-the-system.sh target/release/push-forward-tethered$end target/release/push-forward-tethered-app$end
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: programs-${{ matrix.os }}
           path: |
@@ -47,3 +53,5 @@ jobs:
             target/release/proto.exe
             target/release/push-forward-tethered
             target/release/push-forward-tethered.exe
+            target/release/push-forward-tethered-app
+            target/release/push-forward-tethered-app.exe

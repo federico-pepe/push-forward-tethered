@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stands in for the resource compiler of Windows. Enough to check the code, not to build a program.
+while [ $# -gt 0 ]; do
+    case "$1" in
+        /fo | -fo) : > "$2"; shift ;;
+        /fo*) : > "${1#/fo}" ;;
+    esac
+    shift
+done

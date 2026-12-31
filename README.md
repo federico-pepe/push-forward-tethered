@@ -4,7 +4,13 @@ PushForward for an Ableton Push 2 or Push 3 that is connected to a computer (con
 
 It replaces [push-tethered-app](https://github.com/federico-pepe/push-tethered-app), which is written in Go, and shares its drawing code with [PushForward](https://github.com/keremimo/push-forward).
 
-**Status: phase 7 of 9. Add-ons run from the terminal, seven of them are built in, more come from a catalog, and there are helpers to write one. There is no app with windows yet.**
+**Status: phase 8 of 9. There is an app with a window, and a program for the terminal. Seven add-ons are built in, more come from a catalog, and there are helpers to write one. There is no installer yet.**
+
+## The app
+
+`cargo build --release` makes it: `target/release/push-forward-tethered-app`. On macOS, `tools/app.sh` then puts it into a folder that the Finder starts. On Linux, the build needs the package `libwebkit2gtk-4.1-dev`. How to use it: [docs/app.md](docs/app.md).
+
+The rest of this page is about the program for the terminal.
 
 ## Try it
 
@@ -38,7 +44,7 @@ Connect the Push. A Push 3 must be in controller mode. Then `push-forward-tether
 
 **Record the screen.** Add `--record FILE` to `run`. The name must end in `.gif`, `.mp4` or `.mov`. For `.mp4` and `.mov`, install [ffmpeg](https://ffmpeg.org) first. Press Ctrl-C to end the recording. If you close the window of the terminal, a video can be damaged. A `.gif` can become large: 20 MB or more for each minute with much movement. A file that exists is never written over.
 
-**Internet.** Only `catalog`, `install ADD-ON`, `update` and `version --check` use the internet.
+**Internet.** Only `catalog`, `install ADD-ON`, `update` and `version --check` use the internet. The app with a window also looks for newer versions at its start. You can switch this off.
 
 **Settings.** Add-ons and what they save are in the folder `push-forward-tethered`:
 
@@ -71,6 +77,7 @@ What works where: [prototype](docs/prototype-results.md), [hardware layer](docs/
 
 - [Roadmap](plans/2026-12-29-roadmap.md)
 - [Plan of the hardware layer](plans/2026-12-29-phase-2-hardware.md)
+- [Plan of the app with a window](plans/2026-12-31-phase-8-desktop-app.md)
 - [Plan of the catalog and the tools](plans/2026-12-31-phase-7-catalog-tools.md)
 - [Plan of the built-in modules](plans/2026-12-31-phase-6-modules.md)
 - [Plan of the helpers and examples](plans/2026-12-31-phase-5-helpers.md)

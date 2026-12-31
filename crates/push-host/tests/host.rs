@@ -366,7 +366,7 @@ fn a_hang_shows_the_last_picture_and_a_line() {
 #[test]
 fn user_mode_is_said_on_the_screen() {
     let mut r = room(&["good"], true);
-    r.host().keep_user_mode();
+    r.host().keep_user_mode(true);
     r.draw();
     let entering = r.canvas.pixels().to_vec();
     assert!(r.has("User Mode"));
@@ -383,6 +383,29 @@ fn user_mode_is_said_on_the_screen() {
             .unwrap(),
         "hand over"
     );
+}
+
+#[test]
+fn without_an_addon_the_push_says_what_to_do() {
+    let mut r = room(&["good"], true);
+    r.draw();
+    let choose = r.canvas.pixels().to_vec();
+    r.host().keep_user_mode(true);
+    r.draw();
+    assert!(r.canvas.pixels() != choose);
+    r.host().keep_user_mode(false);
+    r.draw();
+    assert!(r.canvas.pixels() == choose);
+    r.host().start("good").unwrap();
+    assert_eq!(r.host().runs_id(), Some("good"));
+    r.until("its picture", Room::shows_addon);
+    r.host().rest();
+    r.draw();
+    assert!(r.canvas.pixels() == choose && r.host().runs_id().is_none());
+    assert!(r.host().start("nothing").is_err());
+    assert!(r.host().failed().unwrap().1.contains("not installed"));
+    r.host().rest();
+    assert!(r.host().failed().is_none());
 }
 
 #[test]

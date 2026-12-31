@@ -57,8 +57,7 @@ impl Recorder {
         Recorder::with(file, OsStr::new("ffmpeg"), say)
     }
 
-    /// With another program in place of ffmpeg.
-    #[doc(hidden)]
+    /// `ffmpeg`: where it is. Any program in tests.
     pub fn with(
         file: &Path,
         ffmpeg: &OsStr,
@@ -285,8 +284,9 @@ impl Video {
         // Ctrl-C is for us: it ends the file when we close it
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        // and no console window
         #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x200);
+        std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0200);
         let mut child = command.spawn().map_err(|e| match e.kind() {
             io::ErrorKind::NotFound => {
                 "there is no ffmpeg on this computer. It is needed for .mp4 and .mov, not for .gif"

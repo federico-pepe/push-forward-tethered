@@ -187,7 +187,7 @@ fn run(
         desk.light_button(cc, button_colour(cc, false));
     }
     if user_mode {
-        desk.keep_user_mode();
+        desk.keep_user_mode(true);
     }
     if !has_live {
         say(format_args!(

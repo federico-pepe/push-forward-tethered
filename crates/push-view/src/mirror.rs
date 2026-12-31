@@ -25,21 +25,46 @@ struct Picture {
     rgb: Arc<Vec<u8>>,
 }
 
-struct Shared {
-    port: u16,
+/// The newest picture, for any number of threads. Without somebody who looks, `show` does nothing.
+pub struct Pictures {
     last: Mutex<(Picture, Option<Instant>)>,
     news: Condvar,
+}
+
+struct Shared {
+    port: u16,
+    pictures: Arc<Pictures>,
     guests: AtomicUsize,
     over: AtomicBool,
 }
 
-impl Shared {
+impl Default for Pictures {
+    fn default() -> Pictures {
+        // not from 0: a page that is still open knows the numbers of the app before
+        let start = SystemTime::now().duration_since(UNIX_EPOCH);
+        let picture = Picture {
+            number: start.map_or(1, |d| d.as_millis() as u64),
+            ..Picture::default()
+        };
+        Pictures {
+            last: Mutex::new((picture, None)),
+            news: Condvar::new(),
+        }
+    }
+}
+
+impl Pictures {
     fn last(&self) -> MutexGuard<'_, (Picture, Option<Instant>)> {
         self.last.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// None: nothing new.
-    fn after(&self, since: u64) -> Option<Picture> {
+    /// Another one than `since`, and its number. Waits 1 second at most. None: nothing new.
+    pub fn after(&self, since: u64) -> Option<(u64, Vec<u8>)> {
+        let p = self.newer(since)?;
+        Some((p.number, png(&p).ok()?))
+    }
+
+    fn newer(&self, since: u64) -> Option<Picture> {
         let begin = Instant::now();
         let mut last = self.last();
         loop {
@@ -52,6 +77,29 @@ impl Shared {
             last = woke.unwrap_or_else(PoisonError::into_inner).0;
         }
     }
+
+    pub fn show(&self, c: &Canvas) {
+        let mut last = self.last();
+        if last.1.is_none_or(|at| at.elapsed() > LOOKS) {
+            return;
+        }
+        let same = || {
+            let old = last.0.rgb.chunks_exact(3);
+            old.eq(c.pixels().iter().map(|p| [p.r, p.g, p.b]))
+        };
+        if same() {
+            return;
+        }
+        let mut new = Vec::with_capacity(c.pixels().len() * 3);
+        rgb(c, &mut new);
+        last.0 = Picture {
+            number: last.0.number + 1,
+            size: (c.width() as u32, c.height() as u32),
+            rgb: Arc::new(new),
+        };
+        drop(last);
+        self.news.notify_all();
+    }
 }
 
 /// Dropped: the page gets no more pictures, and the port is free.
@@ -63,21 +111,18 @@ pub struct Mirror {
 impl Mirror {
     /// Port 0: any free one.
     pub fn open(port: u16) -> Result<Mirror, String> {
+        Mirror::of(Arc::default(), port)
+    }
+
+    /// Shows what `pictures` gets.
+    pub fn of(pictures: Arc<Pictures>, port: u16) -> Result<Mirror, String> {
         let say = |e: io::Error| format!("port {port}: {e}");
         // this computer only
         let door = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(say)?;
         let address = door.local_addr().map_err(say)?;
-        // not from 0: a page that is still open knows the numbers of the app before
-        let start = SystemTime::now().duration_since(UNIX_EPOCH);
-        let number = start.map_or(1, |d| d.as_millis() as u64);
-        let picture = Picture {
-            number,
-            ..Picture::default()
-        };
         let shared = Arc::new(Shared {
             port: address.port(),
-            last: Mutex::new((picture, None)),
-            news: Condvar::new(),
+            pictures,
             guests: AtomicUsize::new(0),
             over: AtomicBool::new(false),
         });
@@ -102,27 +147,8 @@ impl Mirror {
         self.address
     }
 
-    pub fn show(&mut self, c: &Canvas) {
-        let mut last = self.shared.last();
-        if last.1.is_none_or(|at| at.elapsed() > LOOKS) {
-            return;
-        }
-        let same = || {
-            let old = last.0.rgb.chunks_exact(3);
-            old.eq(c.pixels().iter().map(|p| [p.r, p.g, p.b]))
-        };
-        if same() {
-            return;
-        }
-        let mut new = Vec::with_capacity(c.pixels().len() * 3);
-        rgb(c, &mut new);
-        last.0 = Picture {
-            number: last.0.number + 1,
-            size: (c.width() as u32, c.height() as u32),
-            rgb: Arc::new(new),
-        };
-        drop(last);
-        self.shared.news.notify_all();
+    pub fn show(&self, c: &Canvas) {
+        self.shared.pictures.show(c);
     }
 }
 
@@ -202,7 +228,7 @@ fn answer(mut guest: TcpStream, shared: &Shared) -> io::Result<()> {
         }
         "/frame" => {
             let since = query.strip_prefix("since=").and_then(|n| n.parse().ok());
-            match shared.after(since.unwrap_or(0)) {
+            match shared.pictures.newer(since.unwrap_or(0)) {
                 Some(p) => {
                     let head = format!("content-type: image/png\r\nx-picture: {}\r\n", p.number);
                     say("200 OK", &head, &png(&p)?)

@@ -89,6 +89,10 @@ impl Keeper {
         }
     }
 
+    pub fn is_on(&self) -> bool {
+        self.on
+    }
+
     /// On, and the Push has said yes.
     pub fn in_user_mode(&self) -> bool {
         self.on && self.last == Mode::User

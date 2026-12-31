@@ -9,6 +9,7 @@ pub mod host;
 pub mod install;
 pub mod manifest;
 pub mod pick;
+pub mod programs;
 pub mod session;
 pub mod store;
 pub mod wires;

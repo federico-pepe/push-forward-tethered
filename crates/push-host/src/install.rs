@@ -79,7 +79,7 @@ pub fn install(
     replace: bool,
     reserved: &[&str],
 ) -> Result<Installed, String> {
-    install_within(folder, from, replace, reserved, None, LIMITS)
+    install_if(folder, from, replace, reserved, None, &|_| Ok(()))
 }
 
 /// From the catalog: it must be the add-on `wanted`, not another one.
@@ -90,7 +90,19 @@ pub fn install_wanted(
     reserved: &[&str],
     wanted: &str,
 ) -> Result<Installed, String> {
-    install_within(folder, from, replace, reserved, Some(wanted), LIMITS)
+    install_if(folder, from, replace, reserved, Some(wanted), &|_| Ok(()))
+}
+
+/// `allow` gets the id as soon as we know it, and can still say no. Until then nothing has changed.
+pub fn install_if(
+    folder: &Folder,
+    from: &Path,
+    replace: bool,
+    reserved: &[&str],
+    wanted: Option<&str>,
+    allow: &dyn Fn(&str) -> Result<(), String>,
+) -> Result<Installed, String> {
+    install_within(folder, from, replace, reserved, wanted, allow, LIMITS)
 }
 
 fn install_within(
@@ -99,6 +111,7 @@ fn install_within(
     replace: bool,
     reserved: &[&str],
     wanted: Option<&str>,
+    allow: &dyn Fn(&str) -> Result<(), String>,
     limits: Limits,
 ) -> Result<Installed, String> {
     let addons = folder.addons();
@@ -136,6 +149,7 @@ fn install_within(
             manifest.id
         ));
     }
+    allow(&manifest.id)?;
     let to = addons.join(&manifest.id);
     let mut old = None;
     if to.exists() {
@@ -560,7 +574,7 @@ mod tests {
         archive(&path, &all);
         let within = |bytes, files| {
             let limits = Limits { bytes, files };
-            install_within(&folder, &path, true, &[], None, limits)
+            install_within(&folder, &path, true, &[], None, &|_| Ok(()), limits)
         };
         assert!(within(4000, 10).is_err());
         assert!(within(1 << 20, 1).is_err());

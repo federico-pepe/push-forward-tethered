@@ -171,6 +171,7 @@ impl<S: Hands> Calls for Reach<S> {
 
 struct Running {
     child: Child,
+    id: String,
     name: String,
     /// Each fault of its pictures is said once.
     said: bool,
@@ -234,8 +235,30 @@ impl<S: Hands + 'static> Host<S> {
         }
     }
 
-    pub fn keep_user_mode(&mut self) {
-        lock(&self.desk).keep_user_mode();
+    pub fn keep_user_mode(&mut self, on: bool) {
+        lock(&self.desk).keep_user_mode(on);
+    }
+
+    /// Of the add-on that runs.
+    pub fn runs_id(&self) -> Option<&str> {
+        self.running.as_ref().map(|r| r.id.as_str())
+    }
+
+    /// Name of an add-on, and why it does not run.
+    pub fn failed(&self) -> Option<&(String, String)> {
+        self.failed.as_ref()
+    }
+
+    /// Nothing runs, and the Push says no fault any more.
+    pub fn rest(&mut self) {
+        self.stop();
+        self.failed = None;
+    }
+
+    /// Do we keep it, and has the Push said yes?
+    pub fn user_mode(&self) -> (bool, bool) {
+        let desk = lock(&self.desk);
+        (desk.keeps_user_mode(), desk.in_user_mode())
     }
 
     /// Ends the one that runs first. Err: the reason, which is on the screen too.
@@ -296,6 +319,7 @@ impl<S: Hands + 'static> Host<S> {
         clear(&mut self.last);
         self.running = Some(Running {
             child,
+            id: m.id.clone(),
             name: m.name.clone(),
             said: false,
         });
@@ -332,7 +356,8 @@ impl<S: Hands + 'static> Host<S> {
                 desk.take_mode(mode);
             }
             desk.tick();
-            (desk.notice(), desk.in_user_mode())
+            let mode = (desk.keeps_user_mode(), desk.in_user_mode());
+            (desk.notice(), mode)
         };
         let picture = self.running.as_mut().map(|r| r.child.picture(WAIT));
         if let Some(Picture::Ended(why)) = &picture {
@@ -375,12 +400,18 @@ impl<S: Hands + 'static> Host<S> {
     }
 
     /// Without an add-on.
-    fn draw_message(&self, c: &mut Canvas, user_mode: bool) {
+    fn draw_message(&self, c: &mut Canvas, user_mode: (bool, bool)) {
         clear(c);
         let (big, small) = match &self.failed {
             Some((name, why)) => (format!("{name} stopped"), why.as_str()),
-            None if user_mode => ("User Mode Active".into(), "No add-on is running."),
-            None => ("Entering User Mode".into(), "Waiting for Push."),
+            None => {
+                let (big, small) = match user_mode {
+                    (_, true) => ("User Mode Active", "No add-on is running."),
+                    (true, false) => ("Entering User Mode", "Waiting for Push."),
+                    (false, false) => ("Choose an add-on", "In the app on your computer."),
+                };
+                (big.into(), small)
+            }
         };
         let mut big = fits(&big);
         big.truncate(33);

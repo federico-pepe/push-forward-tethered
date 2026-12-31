@@ -75,3 +75,15 @@ The checks: [plan of phase 7](../plans/2026-12-31-phase-7-catalog-tools.md), tas
   - loopMIDI: two ports, `PushForward Tethered` and `PushForward Tethered In`.
   - Windows MIDI Services: two pairs, `PushForward Tethered (A)` with `(B)`, and `PushForward Tethered In (A)` with `(B)`. We use the ends `(A)`, other programs use the ends `(B)`. Do not give our two names to the two ends of one pair: then we hear our own notes.
 - After User Mode, the lights of Live stay dark until you press User twice. Live sends a light only when it changes, and it does not know that another program changed the mode. Push Hack on the device solves this with button presses that it sends to the Push app. On a computer, we cannot write to the MIDI input that Live reads. We also tried the MIDI identity request (`F0 7E 7F 06 01 F7`) one time, with Live open (2026-12-29). The lights stayed dark, so we removed it.
+
+## App with a window (2026-12-31, macOS, Push 3)
+
+One Push, `ui-demo` with a picture that does not move, 15 seconds:
+
+| Process | Processor time | Memory |
+|---|---|---|
+| The app | 2 to 2.5 % | 78 to 84 MB |
+| `ui-demo` | 0.2 % | 3 to 4 MB |
+| The three processes of WebKit | 0 % | 72 MB |
+
+Not measured: a picture that moves all the time, and the program for the terminal beside it.

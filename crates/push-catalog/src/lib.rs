@@ -6,9 +6,11 @@
 #![forbid(unsafe_code)]
 
 mod cache;
+mod get;
 mod version;
 mod web;
 
+pub use get::{Got, get};
 pub use version::{newer, same};
 
 use cache::{Cache, Record};
