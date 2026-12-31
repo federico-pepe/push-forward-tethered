@@ -61,12 +61,27 @@ Add-ons in any language talk JSON lines over stdin and stdout. Existing add-ons 
 
 How they work: [phase 7 plan](plans/2026-12-31-phase-7-catalog-tools.md). For users and authors: [docs/catalog.md](docs/catalog.md). Rules:
 
-- Only `crates/push-catalog` uses the internet, and only after a command of the user. A request never has the name of the user, the computer or the Push in it.
+- Only `crates/push-catalog` uses the internet, and only after a command of the user. One exception: the app with a window looks for newer versions at its start, and one checkbox switches this off. A request never has the name of the user, the computer or the Push in it.
 - Text and ids from the internet are not to be trusted: an id goes through `good_id` before it is in a path, text goes through `show` before it is on the terminal.
 - `crates/push-catalog` compiles for Windows on a Mac only without `rustls`. So `rustls` is for Linux alone.
 - `catalog/catalog.json` on `main` is what users get, at once. A change there is a release: look at the add-on first.
 - `crates/push-view` never holds up the Push: `show` does not wait for a browser, a disk or ffmpeg. The mirror listens on `127.0.0.1` only, and looks at `Host`.
 - No test asks the internet. Only tests with `--ignored` do.
+
+## App with a window
+
+`crates/push-center` has all logic: connected Pushes, settings, add-ons. It knows nothing of windows. `apps/window` is thin: Tauri, one command for each question of the page, and a page in plain JavaScript. For users: [docs/app.md](docs/app.md). How it works: [phase 8 plan](plans/2026-12-31-phase-8-desktop-app.md). Rules:
+
+- The app needs nothing that is not a part of the system. `tools/only-the-system.sh PROGRAM` checks it on each system.
+- `modules::ran` comes first in `main`.
+- On macOS, the first MIDI call of the process comes from the main thread, and its event loop runs. Else the app never sees a Push that is plugged in later (tried on 2026-12-31).
+- The main thread never waits. Each command goes through `work`.
+- Only `Shared::lock` guards the state, and nobody works with it: no file, no Push, no internet. Threads of MIDI take it too.
+- Two Pushes of one model are never connected by a guess. If the cable of one Push is out, another one is no stand-in for it.
+- The lights go off on each way out. After a change there: `tools/ways-out.sh` (macOS, opens windows for some seconds).
+- The page: `calls.js` is the only file that knows Tauri. No `innerHTML`, no address of the internet. Text of others goes in as text.
+- `rfd`, not `tauri-plugin-dialog`: its versions need another GTK or a newer Rust.
+- Checks on a Mac for other systems: `tools/check-windows.sh`, `tools/linux.sh` (Docker). `tools/app.sh` makes a folder that the Finder starts.
 
 ## Helpers for add-ons
 

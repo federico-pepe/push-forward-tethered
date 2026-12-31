@@ -44,7 +44,7 @@ fn number(head: &str) -> u64 {
 }
 
 /// Shows `c` again and again, as the host does, while a browser asks for `path`.
-fn seen(m: &mut Mirror, c: &Canvas, path: &str) -> (String, Vec<u8>) {
+fn seen(m: &Mirror, c: &Canvas, path: &str) -> (String, Vec<u8>) {
     let to = m.address();
     let path = path.to_owned();
     let browser = std::thread::spawn(move || get(to, &path));
@@ -57,9 +57,9 @@ fn seen(m: &mut Mirror, c: &Canvas, path: &str) -> (String, Vec<u8>) {
 
 #[test]
 fn the_picture_is_exact() {
-    let mut m = Mirror::open(0).unwrap();
+    let m = Mirror::open(0).unwrap();
     let c = picture(7);
-    let (head, body) = seen(&mut m, &c, "/frame?since=0");
+    let (head, body) = seen(&m, &c, "/frame?since=0");
     assert!(head.starts_with("HTTP/1.1 200"), "{head}");
     let mut png = png::Decoder::new(std::io::Cursor::new(body))
         .read_info()
@@ -72,26 +72,26 @@ fn the_picture_is_exact() {
 
 #[test]
 fn waits_for_a_change() {
-    let mut m = Mirror::open(0).unwrap();
-    let first = number(&seen(&mut m, &picture(1), "/frame?since=0").0);
+    let m = Mirror::open(0).unwrap();
+    let first = number(&seen(&m, &picture(1), "/frame?since=0").0);
     let begin = Instant::now();
     let same = format!("/frame?since={first}");
-    let (head, body) = seen(&mut m, &picture(1), &same);
+    let (head, body) = seen(&m, &picture(1), &same);
     assert!(
         head.starts_with("HTTP/1.1 204") && body.is_empty(),
         "{head}"
     );
     assert!(begin.elapsed() >= Duration::from_millis(900));
     let begin = Instant::now();
-    assert_eq!(number(&seen(&mut m, &picture(2), &same).0), first + 1);
+    assert_eq!(number(&seen(&m, &picture(2), &same).0), first + 1);
     assert!(begin.elapsed() < Duration::from_millis(500));
     // a page that was open when the app before this one ended
-    assert!(number(&seen(&mut m, &picture(2), "/frame?since=5").0) > first);
+    assert!(number(&seen(&m, &picture(2), "/frame?since=5").0) > first);
 }
 
 #[test]
 fn no_viewer_no_work() {
-    let mut m = Mirror::open(0).unwrap();
+    let m = Mirror::open(0).unwrap();
     m.show(&picture(1));
     // nobody looked: it kept nothing
     let (head, _) = get(m.address(), "/frame?since=0");
@@ -122,7 +122,7 @@ fn only_this_computer_and_only_get() {
 
 #[test]
 fn many_guests_that_say_nothing_hold_nobody() {
-    let mut m = Mirror::open(0).unwrap();
+    let m = Mirror::open(0).unwrap();
     let to = m.address();
     let mut quiet: Vec<_> = (0..100).map(|_| send(to, "GET /")).collect();
     std::thread::sleep(Duration::from_millis(200));
@@ -155,14 +155,35 @@ fn a_port_in_use_is_an_error_and_free_after_the_end() {
 #[test]
 #[ignore = "measures"]
 fn how_long() {
-    let mut m = Mirror::open(0).unwrap();
+    let m = Mirror::open(0).unwrap();
     let all = [picture(1), picture(2)];
-    let time = |m: &mut Mirror| {
+    let time = |m: &Mirror| {
         let begin = Instant::now();
         (0..1000).for_each(|i| m.show(&all[i % 2]));
         begin.elapsed() / 1000
     };
-    println!("nobody looks: {:?}", time(&mut m));
+    println!("nobody looks: {:?}", time(&m));
     get(m.address(), "/frame?since=0");
-    println!("each picture is new: {:?}", time(&mut m));
+    println!("each picture is new: {:?}", time(&m));
+}
+
+#[test]
+fn pictures_without_a_server() {
+    let p = push_view::Pictures::default();
+    let mut c = push_draw::Canvas::new(960, 160);
+    assert!(p.after(0).is_none(), "none yet");
+    p.show(&c);
+    let (number, png) = p.after(0).unwrap();
+    assert_eq!(png[1..4], *b"PNG");
+    p.show(&c);
+    assert!(p.after(number).is_none(), "the same one");
+    let white = push_draw::Rgba {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 255,
+    };
+    c.fill(0, 0, 5, 5, white);
+    p.show(&c);
+    assert_ne!(p.after(number).unwrap().0, number);
 }

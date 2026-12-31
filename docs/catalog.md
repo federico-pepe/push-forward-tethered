@@ -36,6 +36,7 @@ Write the add-on with the [guide](add-ons.md). Then:
   "id": "my-addon",
   "name": "My add-on",
   "description": "What it does, in one sentence",
+  "needs": "Node.js",
   "author": "your-name",
   "homepage": "https://github.com/your-name/my-addon",
   "github_repo": "your-name/my-addon",
@@ -48,6 +49,7 @@ Write the add-on with the [guide](add-ons.md). Then:
 | `id` | The `id` in your `manifest.json`. If they differ, the add-on is not installed. The ids of the [built-in modules](modules.md) are not free |
 | `github_repo` | `owner/name`. The repo must be public |
 | `asset_name` | The name of the file in the release. It must be the same in each release |
+| `needs` | What the user must install first, for example `Node.js` or `Python 3`. The app and `catalog` show "Needs Node.js". If the add-on needs nothing, leave the field out |
 | `name`, `description`, `author`, `homepage` | Text for the user |
 
 One file is for all systems. If the add-on has a program for each system, put all of them into it and use `exec_platforms`. The download can have 50 MB at most.

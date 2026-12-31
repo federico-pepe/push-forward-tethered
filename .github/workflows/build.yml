@@ -21,9 +21,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: ALSA headers
+      - name: ALSA and WebKitGTK headers
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libwebkit2gtk-4.1-dev pkg-config
+      # built dependencies, never our own crates. After a failed build too
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.os }}
+          cache-on-failure: true
       # the oldest versions that the helpers for add-ons promise
       - uses: actions/setup-python@v7
         with:
@@ -37,13 +42,19 @@ jobs:
           cache: false
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
-      - run: cargo build --release --locked
+      # all that fails in one run
+      - run: cargo test --locked --no-fail-fast
+      # only the app: proto and the terminal program are for us, and have their tests above
+      - run: cargo build --release --locked -p push-forward-tethered-app
+      - name: The app needs nothing but the system
+        shell: bash
+        run: |
+          end=""; [ "$RUNNER_OS" = Windows ] && end=.exe
+          tools/only-the-system.sh target/release/push-forward-tethered-app$end
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: programs-${{ matrix.os }}
+          name: app-${{ matrix.os }}
           path: |
-            target/release/proto
-            target/release/proto.exe
-            target/release/push-forward-tethered
-            target/release/push-forward-tethered.exe
+            target/release/push-forward-tethered-app
+            target/release/push-forward-tethered-app.exe

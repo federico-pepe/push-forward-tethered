@@ -9,7 +9,7 @@ use crate::wires::{OpenIn, OpenOut, Port, Sounds, our_in, our_out};
 use push_draw::Canvas;
 use push_tether::{In, Lights, MidiUnit, Out, Role, Screen, Surface, UsbError};
 use std::error::Error;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -20,8 +20,8 @@ const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 30);
 pub enum Way {
     /// A port of ours, with this name or the usual one.
     Port(Option<String>),
-    /// The MIDI socket of Push 3.
-    Socket,
+    /// The MIDI socket of Push 3. If it does not open: a port as above.
+    Socket(Option<String>),
 }
 
 pub struct Options {
@@ -34,16 +34,91 @@ pub struct Options {
     pub midi_in: Way,
 }
 
-/// Until `stop`, or until the Push is gone. An add-on that ends does not end this.
-/// `show` gets each picture, also while Live has the screen. It must not wait.
+/// For a session that runs. If several wait, the newest of each kind counts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Order {
+    /// An add-on, by its id. The one that runs ends first.
+    Start(String),
+    /// No add-on. The Push says what to do.
+    Stop,
+    UserMode(bool),
+    End,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct State {
+    /// Id of the add-on that runs.
+    pub addon: Option<String>,
+    /// Name of the last one, and why it does not run.
+    pub failed: Option<(String, String)>,
+    pub keep_user_mode: bool,
+    /// The Push has said yes.
+    pub in_user_mode: bool,
+    /// False: another program has the screen.
+    pub has_screen: bool,
+    /// False: in Live Mode, another program has the lights or the controls.
+    pub has_live: bool,
+    /// So many orders are done.
+    pub orders: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    Asked,
+    /// Cable out, or the Push is off.
+    Gone,
+}
+
+pub type Fault = Box<dyn Error + Send + Sync>;
+
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Todo {
+    /// Some(None): none shall run.
+    addon: Option<Option<String>>,
+    user_mode: Option<bool>,
+    end: bool,
+    count: u64,
+}
+
+impl Todo {
+    fn then(&mut self, newer: Todo) {
+        self.addon = newer.addon.or(self.addon.take());
+        self.user_mode = newer.user_mode.or(self.user_mode);
+        self.end |= newer.end;
+        self.count += newer.count;
+    }
+}
+
+fn todo(orders: &Receiver<Order>) -> Todo {
+    let mut todo = Todo::default();
+    loop {
+        let order = orders.try_recv();
+        todo.count += order.is_ok() as u64;
+        match order {
+            Ok(Order::Start(id)) => todo.addon = Some(Some(id)),
+            Ok(Order::Stop) => todo.addon = Some(None),
+            Ok(Order::UserMode(on)) => todo.user_mode = Some(on),
+            Ok(Order::End) | Err(TryRecvError::Disconnected) => {
+                todo.end = true;
+                return todo;
+            }
+            Err(TryRecvError::Empty) => return todo,
+        }
+    }
+}
+
+/// Until [`Order::End`], or until the Push is gone. An add-on that ends does not end this.
+/// `show` gets each picture, also while Live has the screen. `tell` gets the first state and each
+/// change. Both must not wait.
 pub fn run(
     folder: Folder,
     built_in: Vec<BuiltIn>,
     options: &Options,
-    stop: &AtomicBool,
+    orders: &Receiver<Order>,
     say: Say,
     show: &mut dyn FnMut(&Canvas),
-) -> Result<(), Box<dyn Error + Send + Sync>> {
+    tell: &mut dyn FnMut(&State),
+) -> Result<Ended, Fault> {
     let unit = choose_screen(options.device.as_deref())?;
     let controls = choose_midi(options.midi.as_deref())?;
     same_push(unit.model, controls.model)?;
@@ -56,10 +131,11 @@ pub fn run(
     let ears = ears(controls.model);
     let hear = ears.0.clone();
     let surface = Surface::open(&controls, lights, move |event| hear.push(event))?;
-    let live = surface.has_live() && screen.is_some();
-    if !live && !options.user_mode {
-        say("Live has the lights or the controls. With --user-mode both can run together".into());
-    }
+    let first = State {
+        has_screen: screen.is_some(),
+        has_live: surface.has_live() && screen.is_some(),
+        ..State::default()
+    };
     let desk = Desk::new(surface, &controls.unit, say.clone());
     let sounds = Sounds::new(output(&options.midi_out, &controls, say.clone()));
     let open_in = input(&options.midi_in, &controls, say.clone());
@@ -74,15 +150,35 @@ pub fn run(
         say.clone(),
     );
     if options.user_mode {
-        host.keep_user_mode();
+        host.keep_user_mode(true);
     }
     if let Some(addon) = &options.addon
         && let Err(why) = host.start(addon)
     {
         say(format!("{addon} does not start: {why}"));
     }
-    say(format!("{}: running, Ctrl-C ends it", controls.unit));
-    let done = turn(&mut host, &mut screen, &unit.id, stop, &say, show);
+    say(format!("{}: running", controls.unit));
+    let mut told = None;
+    let mut news = |host: &Host<Surface>, orders| {
+        let (keep_user_mode, in_user_mode) = host.user_mode();
+        let state = State {
+            addon: host.runs_id().map(Into::into),
+            failed: host.failed().cloned(),
+            keep_user_mode,
+            in_user_mode,
+            orders,
+            ..first
+        };
+        if told.as_ref() != Some(&state) {
+            tell(&state);
+            told = Some(state);
+        }
+    };
+    let mut each = |host: &mut Host<Surface>, canvas: &Canvas, orders| {
+        show(canvas);
+        news(host, orders);
+    };
+    let done = turn(&mut host, &mut screen, &unit.id, orders, &say, &mut each);
     host.stop();
     done
 }
@@ -91,17 +187,39 @@ fn turn(
     host: &mut Host<Surface>,
     screen: &mut Option<Screen>,
     id: &str,
-    stop: &AtomicBool,
+    orders: &Receiver<Order>,
     say: &Say,
-    show: &mut dyn FnMut(&Canvas),
-) -> Result<(), Box<dyn Error + Send + Sync>> {
+    each: &mut dyn FnMut(&mut Host<Surface>, &Canvas, u64),
+) -> Result<Ended, Fault> {
     let mut canvas = Canvas::new(960, 160);
-    let mut failed = 0;
+    let (mut failed, mut done) = (0, 0);
     let mut next = Instant::now();
     let mut looked = next;
-    while !stop.load(Ordering::Relaxed) {
+    loop {
+        let mut todo = todo(orders);
+        if matches!(todo.addon, Some(Some(_))) {
+            // this can take 4 s, and the user can want something else now
+            host.stop();
+            todo.then(self::todo(orders));
+        }
+        if todo.end {
+            return Ok(Ended::Asked);
+        }
+        if let Some(on) = todo.user_mode {
+            host.keep_user_mode(on);
+        }
+        match todo.addon {
+            Some(Some(id)) => {
+                if let Err(why) = host.start(&id) {
+                    say(format!("{id} does not start: {why}"));
+                }
+            }
+            Some(None) => host.rest(),
+            None => {}
+        }
+        done += todo.count;
         host.draw(&mut canvas);
-        show(&canvas);
+        each(host, &canvas, done);
         if let Some(screen) = screen {
             match screen.show(&canvas) {
                 Ok(()) => failed = 0,
@@ -129,12 +247,11 @@ fn turn(
             None => next = Instant::now(), // late: do not catch up
         }
     }
-    Ok(())
 }
 
-fn gone(say: &Say) -> Result<(), Box<dyn Error + Send + Sync>> {
+fn gone(say: &Say) -> Result<Ended, Fault> {
     say("the Push is gone".into());
-    Ok(())
+    Ok(Ended::Gone)
 }
 
 type Heard = Box<dyn FnMut(&[u8]) + Send>;
@@ -144,15 +261,18 @@ fn output(way: &Way, unit: &MidiUnit, say: Say) -> OpenOut {
     let socket = unit.cable(Role::External).cloned();
     match way {
         Way::Port(name) => our_out(name.clone()),
-        Way::Socket => Box::new(move || {
-            let why = match socket.as_ref().map(Out::external) {
-                Some(Ok(out)) => return Ok(Box::new(out) as Box<dyn Port>),
-                Some(Err(e)) => e.to_string(),
-                None => "this Push has none".into(),
-            };
-            say(format!("no MIDI out socket ({why}), our own port instead"));
-            our_out(None)()
-        }),
+        Way::Socket(name) => {
+            let name = name.clone();
+            Box::new(move || {
+                let why = match socket.as_ref().map(Out::external) {
+                    Some(Ok(out)) => return Ok(Box::new(out) as Box<dyn Port>),
+                    Some(Err(e)) => e.to_string(),
+                    None => "this Push has none".into(),
+                };
+                say(format!("no MIDI out socket ({why}), our own port instead"));
+                our_out(name.clone())()
+            })
+        }
     }
 }
 
@@ -160,20 +280,56 @@ fn input(way: &Way, unit: &MidiUnit, say: Say) -> OpenIn {
     let socket = unit.cable(Role::External).cloned();
     match way {
         Way::Port(name) => our_in(name.clone()),
-        Way::Socket => Box::new(move |on| {
-            // shared: if the socket does not open, our port needs it
-            let on = Arc::new(Mutex::new(on));
-            let hear = |on: &Arc<Mutex<Heard>>| {
-                let on = on.clone();
-                move |bytes: &[u8]| lock(&on)(bytes)
-            };
-            let why = match socket.as_ref().map(|pair| In::external(pair, hear(&on))) {
-                Some(Ok(input)) => return Ok(Box::new(input)),
-                Some(Err(e)) => e.to_string(),
-                None => "this Push has none".into(),
-            };
-            say(format!("no MIDI in socket ({why}), our own port instead"));
-            our_in(None)(Box::new(hear(&on)))
-        }),
+        Way::Socket(name) => {
+            let name = name.clone();
+            Box::new(move |on| {
+                // shared: if the socket does not open, our port needs it
+                let on = Arc::new(Mutex::new(on));
+                let hear = |on: &Arc<Mutex<Heard>>| {
+                    let on = on.clone();
+                    move |bytes: &[u8]| lock(&on)(bytes)
+                };
+                let why = match socket.as_ref().map(|pair| In::external(pair, hear(&on))) {
+                    Some(Ok(input)) => return Ok(Box::new(input)),
+                    Some(Err(e)) => e.to_string(),
+                    None => "this Push has none".into(),
+                };
+                say(format!("no MIDI in socket ({why}), our own port instead"));
+                our_in(name.clone())(Box::new(hear(&on)))
+            })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::channel;
+
+    #[test]
+    fn the_last_order_counts() {
+        let (send, orders) = channel();
+        assert_eq!(todo(&orders), Todo::default());
+        let start = |id: &str| send.send(Order::Start(id.into())).unwrap();
+        for id in ["a", "b", "c"] {
+            start(id);
+        }
+        send.send(Order::UserMode(true)).unwrap();
+        send.send(Order::UserMode(false)).unwrap();
+        let got = todo(&orders);
+        assert_eq!(got.addon, Some(Some("c".into())));
+        assert_eq!((got.user_mode, got.end), (Some(false), false));
+        let mut first = todo(&orders);
+        first.addon = Some(Some("x".into()));
+        start("a");
+        send.send(Order::Stop).unwrap();
+        let newer = todo(&orders);
+        assert_eq!(newer.addon, Some(None));
+        first.then(newer);
+        assert_eq!((first.addon, first.count), (Some(None), 2));
+        send.send(Order::End).unwrap();
+        assert!(todo(&orders).end);
+        drop(send);
+        assert!(todo(&orders).end, "nobody can end it any more");
     }
 }

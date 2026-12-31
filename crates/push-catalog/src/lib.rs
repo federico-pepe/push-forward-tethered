@@ -6,9 +6,11 @@
 #![forbid(unsafe_code)]
 
 mod cache;
+mod get;
 mod version;
 mod web;
 
+pub use get::{Got, get};
 pub use version::{newer, same};
 
 use cache::{Cache, Record};
@@ -31,6 +33,8 @@ pub struct Entry {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// What the user must install first, for example `Node.js`. Text only.
+    pub needs: String,
     pub author: String,
     pub homepage: String,
     /// On GitHub: `owner/name`.
@@ -93,6 +97,7 @@ impl Entry {
                 "id" => &mut e.id,
                 "name" => &mut e.name,
                 "description" => &mut e.description,
+                "needs" => &mut e.needs,
                 "author" => &mut e.author,
                 "homepage" => &mut e.homepage,
                 "github_repo" => &mut e.repo,

@@ -3,20 +3,19 @@
 
 mod catalog;
 
+use push_center::modules::{built_in, ran, reserved};
 use push_draw::Canvas;
 use push_host::desk::Say;
 use push_host::folder::{Brought, Folder};
-use push_host::host::BuiltIn;
 use push_host::install::{Addon, install, installed, uninstall};
-use push_host::manifest::Manifest;
-use push_host::session::{self, Options, Way};
+use push_host::session::{self, Options, Order, State, Way};
 use push_view::{Mirror, Recorder};
 use std::error::Error;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
+use std::sync::mpsc::{Receiver, SyncSender, channel, sync_channel};
 use std::time::Duration;
 
 const HELP: &str = "push-forward-tethered run [ADD-ON]
@@ -132,8 +131,8 @@ impl Line {
                 "--midi" if runs => l.midi = Some(value()?),
                 "--midi-out" if runs => l.midi_out = Way::Port(Some(value()?)),
                 "--midi-in" if runs => l.midi_in = Way::Port(Some(value()?)),
-                "--external-out" if runs => l.midi_out = Way::Socket,
-                "--external-in" if runs => l.midi_in = Way::Socket,
+                "--external-out" if runs => l.midi_out = Way::Socket(None),
+                "--external-in" if runs => l.midi_in = Way::Socket(None),
                 w if w.starts_with("--") => return Err(format!("{w} does not fit here\n\n{HELP}")),
                 _ if l.what.is_none() && takes_one(&l.command) => l.what = Some(word.clone()),
                 w => return Err(format!("{w:?} is too much\n\n{HELP}")),
@@ -153,41 +152,9 @@ fn takes_one(command: &Command) -> bool {
     )
 }
 
-/// We start ourselves with this word to run a module: it then is a process of its own, as each add-on.
-const MODULE: &str = "module";
-
-fn module(id: Option<&String>) -> Result<(), String> {
-    let module = id.and_then(|id| push_modules::find(id));
-    let module = module.ok_or("this is only for the app itself. Try: run monitor")?;
-    module.run().map_err(|e| e.to_string())
-}
-
-fn built_in() -> std::io::Result<Vec<BuiltIn>> {
-    let me = std::env::current_exe()?;
-    let one = |m: &push_modules::Module| BuiltIn {
-        manifest: Manifest::built_in(
-            (m.id, m.name),
-            m.version,
-            m.description,
-            m.needs_midi_out,
-            m.needs_midi_in,
-        ),
-        command: vec![me.clone().into(), MODULE.into(), m.id.into()],
-    };
-    Ok(push_modules::ALL.iter().map(one).collect())
-}
-
-fn reserved() -> Vec<&'static str> {
-    push_modules::ALL.iter().map(|m| m.id).collect()
-}
-
 fn main() {
     let words: Vec<String> = std::env::args().skip(1).collect();
-    if words.first().is_some_and(|w| w == MODULE) {
-        if let Err(why) = module(words.get(1)) {
-            eprintln!("{why}");
-            std::process::exit(1);
-        }
+    if ran(&words) {
         return;
     }
     let done = Line::read(&words).map_err(Into::into).and_then(act);
@@ -340,9 +307,8 @@ fn run(l: Line) -> Done {
         (None, true) => choose(&folder, None).ok(),
         (what, _) => Some(choose(&folder, what.as_deref())?),
     };
-    let stop = Arc::new(AtomicBool::new(false));
-    let flag = stop.clone();
-    ctrlc::set_handler(move || flag.store(true, Ordering::Relaxed))?;
+    let (end, orders) = channel();
+    ctrlc::set_handler(move || _ = end.send(Order::End))?;
     let options = Options {
         addon,
         device: l.device,
@@ -352,7 +318,7 @@ fn run(l: Line) -> Done {
         midi_in: l.midi_in,
     };
     let (say, printed) = printer()?;
-    let mut mirror = l.mirror.and_then(|port| match Mirror::open(port) {
+    let mirror = l.mirror.and_then(|port| match Mirror::open(port) {
         Ok(m) => {
             say(format!("The screen is at http://{}", m.address()));
             Some(m)
@@ -371,14 +337,35 @@ fn run(l: Line) -> Done {
     let recorder = l.record.map(|file| Recorder::open(&file, tell));
     let mut recorder = recorder.transpose()?;
     let mut show = |c: &Canvas| {
-        if let Some(m) = &mut mirror {
+        if let Some(m) = &mirror {
             m.show(c);
         }
         if let Some(r) = &mut recorder {
             r.show(c);
         }
     };
-    let done = session::run(folder, built_in()?, &options, &stop, say.clone(), &mut show);
+    let (line, mut first) = (say.clone(), true);
+    let mut tell = |state: &State| {
+        if !std::mem::take(&mut first) {
+            return;
+        }
+        line("Ctrl-C ends it".into());
+        if !state.has_live && !state.keep_user_mode {
+            line(
+                "Live has the lights or the controls. With --user-mode both can run together"
+                    .into(),
+            );
+        }
+    };
+    let done = session::run(
+        folder,
+        built_in()?,
+        &options,
+        &orders,
+        say.clone(),
+        &mut show,
+        &mut tell,
+    );
     match recorder.map(Recorder::close) {
         Some(Ok(r)) => {
             let time = r.time.as_secs_f64();
@@ -396,7 +383,7 @@ fn run(l: Line) -> Done {
     say(END.into());
     // a terminal that is held (Ctrl-S) must not hold us
     let _ = printed.recv_timeout(Duration::from_secs(1));
-    done
+    done.map(drop)
 }
 
 const END: &str = "\0";
@@ -463,7 +450,7 @@ mod tests {
             (l.device.as_deref(), l.midi.as_deref()),
             (Some("D"), Some("M"))
         );
-        assert_eq!(l.midi_out, Way::Socket);
+        assert_eq!(l.midi_out, Way::Socket(None));
         assert_eq!(l.midi_in, Way::Port(Some("X".into())));
         let l = read("install a.tgz --replace --folder F").unwrap();
         assert!(l.replace && l.folder == Some("F".into()));

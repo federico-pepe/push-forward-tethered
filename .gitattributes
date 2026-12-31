@@ -1,1 +1,3 @@
+# the same bytes on every system: tests read our files, and the app carries its page
+* text=auto eol=lf
 crates/push-addon/tests/script.txt -text

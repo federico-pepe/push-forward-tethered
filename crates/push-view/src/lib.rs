@@ -7,7 +7,7 @@
 mod mirror;
 mod record;
 
-pub use mirror::Mirror;
+pub use mirror::{Mirror, Pictures};
 pub use record::{Recorded, Recorder};
 
 use push_draw::Canvas;

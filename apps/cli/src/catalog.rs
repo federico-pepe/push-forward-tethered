@@ -1,10 +1,10 @@
 //! `catalog`, `install ID`, `update` and `version --check`.
 
-use crate::{Done, VERSION, left_out, reserved, show};
+use crate::{Done, VERSION, left_out, show};
 use push_catalog::{CATALOG, Catalog, Entry, Known, Shop, newer, same};
+use push_center::modules::reserved;
 use push_host::folder::Folder;
-use push_host::install::{Addon, install_wanted, installed};
-use std::path::{Path, PathBuf};
+use push_host::install::{Addon, installed};
 
 fn shop(folder: &Folder, address: Option<&str>) -> Shop {
     Shop::new(folder.path(), address.unwrap_or(CATALOG))
@@ -83,7 +83,11 @@ pub fn list(folder: &Folder, address: Option<&str>) -> Done {
         };
         let name = one_line(&e.name);
         show(&format!("{:wide$}  {name} {version}{note}", e.id));
-        for line in [one_line(&e.description), one_line(&e.homepage)] {
+        let needs = match one_line(&e.needs) {
+            needs if needs.is_empty() => needs,
+            needs => format!("Needs {needs}"),
+        };
+        for line in [one_line(&e.description), needs, one_line(&e.homepage)] {
             if !line.is_empty() {
                 show(&format!("{:wide$}  {line}", ""));
             }
@@ -121,44 +125,18 @@ fn find<'a>(catalog: &'a Catalog, id: &str) -> Result<&'a Entry, String> {
     catalog.find(id).ok_or_else(none)
 }
 
-/// The download. It goes away in each case.
-struct Part(PathBuf);
-
-impl Drop for Part {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_file(&self.0);
-    }
-}
-
 fn get(folder: &Folder, shop: &Shop, entry: &Entry, replace: bool) -> Done {
-    let name = format!("push-forward-tethered-{}.tar.gz", std::process::id());
-    let part = Part(std::env::temp_dir().join(name));
-    let _ = std::fs::remove_file(&part.0);
-    let release = shop.fetch(entry, Path::new(&part.0))?;
-    let done = install_wanted(folder, &part.0, replace, &reserved(), &entry.id)?;
-    left_out(&done.left_out);
-    let m = done.manifest;
+    let got = push_catalog::get(folder, shop, entry, replace, &reserved())?;
+    left_out(&got.done.left_out);
+    let m = &got.done.manifest;
     show(&format!(
         "{} {} is installed: run {}",
         m.name, m.version, m.id
     ));
-    if newer(&release.version, &m.version) != Some(false) && !same(&release.version, &m.version) {
-        show(&format!(
-            "The release is called {}, but the add-on says {}. Tell its author: update will show it again",
-            release.version, m.version
-        ));
-    }
-    if let Some(old) = done.old {
+    if let Some(old) = &got.done.old {
         show(&format!("The version before is in {}", old.display()));
     }
-    show(match release.compared {
-        true => {
-            "The file is the one on GitHub. We do not check what an add-on does: you trust its author"
-        }
-        false => {
-            "GitHub has no hash for this file, so we could not compare it. You trust its author"
-        }
-    });
+    got.notes().iter().for_each(|note| show(note));
     Ok(())
 }
 

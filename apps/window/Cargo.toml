@@ -1,0 +1,30 @@
+[package]
+name = "push-forward-tethered-app"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2.8", default-features = false }
+
+[features]
+# for tools/ways-out.sh: a Push that is not there. Never in a release
+made-up = ["dep:push-draw"]
+
+[dependencies]
+ctrlc = { version = "3", features = ["termination"] }
+push-center = { path = "../../crates/push-center" }
+push-draw = { workspace = true, optional = true }
+push-host = { path = "../../crates/push-host" }
+push-tether = { path = "../../crates/push-tether" }
+# not tauri-plugin-dialog: 2.8 has another GTK than tauri 2.13, and 2.9 needs Rust 1.94
+rfd = { version = "0.18", default-features = false, features = ["gtk3"] }
+serde = { version = "1", features = ["derive"] }
+tauri = "2.13"
+tauri-plugin-single-instance = "2.5"
+
+[dev-dependencies]
+push-draw.workspace = true
+push-frame = { path = "../../crates/push-frame" }
+push-modules = { path = "../../crates/push-modules" }

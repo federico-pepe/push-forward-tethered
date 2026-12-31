@@ -60,7 +60,9 @@ fn room() -> Room {
     });
     let r = Room { path, host, pages };
     let entry = |id: &str| {
-        format!(r#"{{"id":"{id}","name":"N","github_repo":"x/{id}","asset_name":"{id}.tgz"}}"#)
+        format!(
+            r#"{{"id":"{id}","name":"N","needs":"Python 3","github_repo":"x/{id}","asset_name":"{id}.tgz"}}"#
+        )
     };
     let entries = [entry("a"), entry("b"), entry("seq")].join(",");
     let list = format!(r#"{{"catalog_version":1,"entries":[{entries}]}}"#);
@@ -132,6 +134,7 @@ fn installs_and_updates() {
     let said = r.good("catalog");
     assert!(said.contains("a    N v1.0.0\n"), "{said}");
     assert!(said.contains("not usable"), "seq is ours: {said}");
+    assert!(said.contains(" Needs Python 3\n"), "{said}");
     assert!(r.good("update").contains("No add-on from the catalog"));
     let said = r.good("install a");
     assert!(said.contains("run a") && !said.contains("Tell its author"));

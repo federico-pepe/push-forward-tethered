@@ -398,6 +398,10 @@ impl Child {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        // what it starts by itself must be found too
+        if !crate::programs::path().is_empty() {
+            process.env("PATH", crate::programs::path());
+        }
         let mut process = CommandWrap::from(process);
         // a group of its own: we can end all that it started, and Ctrl-C reaches only us
         #[cfg(unix)]
@@ -405,8 +409,11 @@ impl Child {
         #[cfg(windows)]
         {
             const CREATE_NEW_PROCESS_GROUP: u32 = 0x200;
+            // the app has no console, so each add-on would open one
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            let flags = CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW;
             process
-                .wrap(process_wrap::std::CreationFlags(CREATE_NEW_PROCESS_GROUP))
+                .wrap(process_wrap::std::CreationFlags(flags))
                 .wrap(process_wrap::std::KillOnDrop)
                 .wrap(process_wrap::std::JobObject);
         }

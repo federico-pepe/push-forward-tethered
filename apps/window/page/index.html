@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PushForward Tethered</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>PushForward Tethered</h1>
+  <button id="open-shop">Catalog</button>
+  <button id="open-settings">Settings</button>
+  <button id="open-log">Log</button>
+</header>
+<p id="status" role="status"></p>
+<div id="new-app" class="banner" hidden>
+  <span></span>
+  <button class="get">Open page</button>
+  <button class="later">Not now</button>
+</div>
+<main id="main"></main>
+
+<dialog id="shop" aria-label="Catalog">
+  <header><h2>Catalog</h2><button class="close">Close</button></header>
+  <p class="note"></p>
+  <p class="dim">From this computer:
+    <button id="from-folder">A folder</button>
+    <button id="from-file">A .tar.gz file</button></p>
+  <div id="shelf" class="grid"></div>
+</dialog>
+
+<dialog id="settings" aria-label="Settings">
+  <header><h2>Settings</h2><button class="close">Close</button></header>
+  <label><input type="checkbox" id="check"> Look for a new app and new add-ons at the start</label>
+  <p class="note"></p>
+  <p class="dim">This asks GitHub. It gets no name and no number of your Push.</p>
+  <p class="dim" id="version"></p>
+</dialog>
+
+<dialog id="log" aria-label="Log">
+  <header><h2>Log</h2><button class="close">Close</button></header>
+  <pre id="lines" tabindex="0"></pre>
+  <p class="dim" id="log-file"></p>
+</dialog>
+
+<dialog id="ask" aria-label="Question">
+  <p></p>
+  <div class="row"><button class="no">Cancel</button><button class="yes main"></button></div>
+</dialog>
+</body>
+</html>

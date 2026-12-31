@@ -42,6 +42,9 @@ fn tls() -> TlsConfig {
 }
 
 /// Without certificates each request fails, and says so.
+// it is old only because it has no keys against quantum computers. The other one needs CMake, and GitHub
+// takes both
+#[allow(deprecated)]
 #[cfg(not(any(windows, target_os = "macos")))]
 fn tls() -> TlsConfig {
     use std::sync::Arc;

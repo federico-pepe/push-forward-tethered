@@ -168,28 +168,37 @@ impl Manifest {
             return Err("its command is empty".into());
         };
         if !Path::new(program).is_absolute() {
-            let endings: &[&str] = if cfg!(windows) {
-                &["", ".exe", ".cmd", ".bat"]
-            } else {
-                &[""]
-            };
             // "./bin/x" is never one of PATH
             let path = match program.to_string_lossy().contains(['/', '\\']) {
                 true => dir.as_os_str().to_owned(),
-                false => std::env::var_os("PATH").unwrap_or_default(),
+                false => crate::programs::path().to_owned(),
             };
-            let found = find_program(program, &path, endings);
+            let found = find_program(program, &path, ENDINGS);
             let name = program.to_string_lossy().into_owned();
-            *program = found
-                .ok_or_else(|| format!("{name} is not installed, or not in PATH"))?
-                .into_os_string();
+            *program = found.ok_or_else(|| missing(&name))?.into_os_string();
         }
         Ok(command)
     }
 }
 
+pub(crate) const ENDINGS: &[&str] = if cfg!(windows) {
+    &["", ".exe", ".cmd", ".bat"]
+} else {
+    &[""]
+};
+
+/// Shown on the Push and in the app: ASCII, and short.
+fn missing(program: &str) -> String {
+    let language = match program {
+        p if p.starts_with("python") || p == "py" => "Python 3",
+        "node" | "npm" | "npx" => "Node.js",
+        _ => return format!("{program} is not installed, or not in PATH"),
+    };
+    format!("this add-on needs {language}, and it is not on this computer")
+}
+
 /// Rust finds only `.exe` on Windows, but pyenv has a `python3.bat`.
-fn find_program(name: &OsStr, path: &OsStr, endings: &[&str]) -> Option<PathBuf> {
+pub(crate) fn find_program(name: &OsStr, path: &OsStr, endings: &[&str]) -> Option<PathBuf> {
     let has_ending = Path::new(name).extension().is_some();
     std::env::split_paths(path)
         .filter(|dir| dir.is_absolute())
@@ -204,7 +213,19 @@ fn find_program(name: &OsStr, path: &OsStr, endings: &[&str]) -> Option<PathBuf>
                 Some(dir.join(file))
             })
         })
-        .find(|file| runs(file))
+        .find(|file| runs(file) && !only_asks(file))
+}
+
+/// macOS has a python3 that does nothing but open a window, until the tools of Apple are there.
+fn only_asks(file: &Path) -> bool {
+    let tools = [
+        "/Library/Developer/CommandLineTools",
+        "/Applications/Xcode.app",
+        "/var/db/xcode_select_link",
+    ];
+    cfg!(target_os = "macos")
+        && file == Path::new("/usr/bin/python3")
+        && !tools.iter().any(|t| Path::new(t).exists())
 }
 
 #[cfg(unix)]
@@ -302,6 +323,8 @@ mod tests {
         };
         let why = m.command(&t.0, "any").unwrap_err();
         assert_eq!(why, "no-such-program-9 is not installed, or not in PATH");
+        assert!(missing("python3").contains("needs Python 3"));
+        assert!(missing("node").contains("needs Node.js"));
         let m = Manifest {
             exec: "  ".into(),
             ..Default::default()

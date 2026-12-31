@@ -53,6 +53,8 @@ pub struct Desk<S: Hands> {
     pads: BTreeMap<u8, u8>,
     buttons: BTreeMap<u8, u8>,
     entered: Option<Instant>,
+    /// User Mode was given up: light all again when the Push is in Live Mode.
+    back: bool,
 }
 
 impl<S: Hands> Desk<S> {
@@ -65,6 +67,7 @@ impl<S: Hands> Desk<S> {
             pads: BTreeMap::new(),
             buttons: BTreeMap::new(),
             entered: None,
+            back: false,
         }
     }
 
@@ -103,9 +106,25 @@ impl<S: Hands> Desk<S> {
         }
     }
 
-    pub fn keep_user_mode(&mut self) {
-        let acts = self.keeper.set_on(true, Instant::now());
+    /// Off gives Live Mode back. Our lights come again there, but only if they are ours in that mode.
+    pub fn keep_user_mode(&mut self, on: bool) {
+        if on == self.keeper.is_on() {
+            return;
+        }
+        self.back = self.keeper.in_user_mode();
+        if self.back
+            && let Some(s) = &mut self.surface
+        {
+            // the Push keeps the lights of each mode
+            s.clear();
+        }
+        let acts = self.keeper.set_on(on, Instant::now());
         self.act(acts);
+    }
+
+    /// On, but the Push may not have said yes.
+    pub fn keeps_user_mode(&self) -> bool {
+        self.keeper.is_on()
     }
 
     /// The Push said its mode.
@@ -113,6 +132,9 @@ impl<S: Hands> Desk<S> {
         let acts = self.keeper.seen(mode, Instant::now());
         if acts.is_empty() && mode == Mode::User {
             // the user pressed User beside Live: until now no light of ours went out
+            self.light_again();
+        }
+        if mode == Mode::Live && std::mem::take(&mut self.back) {
             self.light_again();
         }
         self.act(acts);
@@ -253,7 +275,7 @@ pub(crate) mod tests {
     #[test]
     fn on_the_way_out_lights_go_off_then_live_mode_comes_back() {
         let (mut d, said) = desk();
-        d.keep_user_mode();
+        d.keep_user_mode(true);
         assert_eq!(all(&said), ["User Mode"]);
         drop(d);
         let want = ["clear", "button 59 0", "Live Mode", "hand over"];
@@ -264,7 +286,7 @@ pub(crate) mod tests {
     fn a_panic_gives_live_mode_back_too() {
         let (mut d, said) = desk();
         let gone = std::thread::spawn(move || {
-            d.keep_user_mode();
+            d.keep_user_mode(true);
             panic!("on purpose");
         });
         assert!(gone.join().is_err());
@@ -281,7 +303,7 @@ pub(crate) mod tests {
     #[test]
     fn lights_come_back_with_user_mode() {
         let (mut d, said) = desk();
-        d.keep_user_mode();
+        d.keep_user_mode(true);
         d.light_pad(40, 5);
         d.light_pad(41, 6);
         d.light_pad(41, 0);
@@ -301,6 +323,36 @@ pub(crate) mod tests {
         );
         d.take_mode(Mode::User);
         assert_eq!(all(&said), ["clear", "button 59 122"]);
+    }
+
+    #[test]
+    fn user_mode_off_gives_live_mode_back_and_then_our_lights_come_again() {
+        let (mut d, said) = desk();
+        d.keep_user_mode(true);
+        d.take_mode(Mode::User);
+        d.light_pad(40, 5);
+        all(&said);
+        d.keep_user_mode(false);
+        assert_eq!(all(&said), ["clear", "button 59 0", "Live Mode"]);
+        assert!(!d.keeps_user_mode() && !d.in_user_mode());
+        d.keep_user_mode(false);
+        assert!(all(&said).is_empty(), "once");
+        d.take_mode(Mode::Live);
+        assert_eq!(all(&said), ["clear", "pad 40 5"]);
+        d.take_mode(Mode::Live);
+        assert!(all(&said).is_empty(), "once");
+        d.keep_user_mode(true);
+        assert_eq!(all(&said), ["User Mode"]);
+    }
+
+    #[test]
+    fn off_before_the_push_said_yes_leaves_the_lights() {
+        let (mut d, said) = desk();
+        d.light_pad(40, 5);
+        d.keep_user_mode(true);
+        all(&said);
+        d.keep_user_mode(false);
+        assert_eq!(all(&said), ["button 59 0", "Live Mode"]);
     }
 
     #[test]

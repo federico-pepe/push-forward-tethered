@@ -8,6 +8,7 @@ publish = false
 # termination: SIGTERM and SIGHUP too, else the lights stay on.
 # On Windows a closed window still ends us at once
 ctrlc = { version = "3", features = ["termination"] }
+push-center = { path = "../../crates/push-center" }
 push-catalog = { path = "../../crates/push-catalog" }
 push-draw.workspace = true
 push-host = { path = "../../crates/push-host" }
