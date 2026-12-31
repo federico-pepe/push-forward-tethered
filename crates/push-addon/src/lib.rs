@@ -28,8 +28,28 @@ pub trait Addon {
     fn event(&mut self, push: &mut Push, event: &Event) {}
     /// Many times a second. `frame` is empty.
     fn draw(&mut self, push: &mut Push, frame: &mut Frame) {}
+    /// The app refused a call, for example `"send_note"` when the MIDI port is gone. It is logged too.
+    fn refused(&mut self, push: &mut Push, method: &str, why: &str) {}
     /// Last chance to save. The lights go off after it by themselves.
     fn close(&mut self, push: &mut Push) {}
+}
+
+impl<A: Addon + ?Sized> Addon for Box<A> {
+    fn start(&mut self, push: &mut Push) -> Result<(), String> {
+        (**self).start(push)
+    }
+    fn event(&mut self, push: &mut Push, event: &Event) {
+        (**self).event(push, event);
+    }
+    fn draw(&mut self, push: &mut Push, frame: &mut Frame) {
+        (**self).draw(push, frame);
+    }
+    fn refused(&mut self, push: &mut Push, method: &str, why: &str) {
+        (**self).refused(push, method, why);
+    }
+    fn close(&mut self, push: &mut Push) {
+        (**self).close(push);
+    }
 }
 
 /// Takes the calls of an add-on. Must not wait: a clock comes through it.
@@ -76,8 +96,9 @@ impl Push {
         }
     }
 
-    /// The document is damaged: a person can still repair the file, so nothing is written over it.
-    pub(crate) fn no_document(&mut self, why: &str) {
+    /// For a document that is damaged, or not what you expect: a person can still repair the file, so
+    /// [`save`](Push::save) does nothing any more.
+    pub fn no_document(&mut self, why: &str) {
         self.may_save = false;
         self.log(&format!("nothing is saved in this run: {why}"));
     }

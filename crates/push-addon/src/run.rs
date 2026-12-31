@@ -168,6 +168,7 @@ pub fn run_on(
                         complained.insert(id, now);
                         push.log(&format!("{method}: {why}"));
                     }
+                    addon.refused(push, method, &why);
                 }
             }
             (ToChild::Unknown { id, method }, _) if id != 0 => {

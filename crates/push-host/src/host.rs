@@ -3,8 +3,8 @@
 use crate::child::{Answer, Calls, Child, Closed, Events, Picture, lock};
 use crate::desk::{Desk, Hands, Say};
 use crate::folder::Folder;
-use crate::install::{Addon, installed};
-use crate::manifest::system;
+use crate::install::installed;
+use crate::manifest::{Manifest, system};
 use crate::store::Store;
 use crate::wires::{OpenIn, Sounds, for_addons};
 use push_draw::widgets::Theme;
@@ -13,6 +13,8 @@ use push_frame::wire::{self, Call};
 use push_frame::{Expression, Stats, render};
 use push_tether::{Event, Expr, Mode, Model};
 use std::any::Any;
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -174,9 +176,17 @@ struct Running {
     said: bool,
 }
 
+/// An add-on that is a part of the app, and how to start it.
+#[derive(Clone, Debug)]
+pub struct BuiltIn {
+    pub manifest: Manifest,
+    pub command: Vec<OsString>,
+}
+
 /// Dropped, also in a panic: the add-on ends by force, notes end, lights go off.
 pub struct Host<S: Hands + 'static> {
     folder: Folder,
+    built_in: Vec<BuiltIn>,
     device: String,
     model: Model,
     desk: Arc<Mutex<Desk<S>>>,
@@ -195,8 +205,10 @@ pub struct Host<S: Hands + 'static> {
 
 impl<S: Hands + 'static> Host<S> {
     /// `device`: id of the Push, for the settings.
+    #[allow(clippy::too_many_arguments)] // all from one place, and each has its own type
     pub fn new(
         folder: Folder,
+        built_in: Vec<BuiltIn>,
         desk: Desk<S>,
         (ears, modes): (Ears, Receiver<Mode>),
         sounds: Sounds,
@@ -206,6 +218,7 @@ impl<S: Hands + 'static> Host<S> {
     ) -> Host<S> {
         Host {
             folder,
+            built_in,
             device: device.into(),
             model: ears.model,
             desk: Arc::new(Mutex::new(desk)),
@@ -229,10 +242,11 @@ impl<S: Hands + 'static> Host<S> {
     pub fn start(&mut self, id: &str) -> Result<(), String> {
         self.stop();
         self.failed = None;
-        let (all, _) = installed(&self.folder);
-        let addon = all.into_iter().find(|a| a.manifest.id == id);
-        let (name, done) = match addon {
-            Some(a) => (a.manifest.name.clone(), self.run(&a)),
+        let (name, done) = match self.find(id) {
+            Some((m, dir, command)) => {
+                let done = command.and_then(|command| self.run(&m, dir, &command));
+                (m.name, done)
+            }
             None => (id.into(), Err("it is not installed".into())),
         };
         if let Err(why) = &done {
@@ -241,9 +255,21 @@ impl<S: Hands + 'static> Host<S> {
         done
     }
 
-    fn run(&mut self, addon: &Addon) -> Result<(), String> {
-        let m = &addon.manifest;
-        let command = m.command(&addon.dir, &system())?;
+    /// With its folder and its command.
+    fn find(&self, id: &str) -> Option<(Manifest, PathBuf, Result<Vec<OsString>, String>)> {
+        if let Some(b) = self.built_in.iter().find(|b| b.manifest.id == id) {
+            // no folder of its own. Not ours either: on Windows nobody could remove that one
+            let dir = std::env::temp_dir();
+            return Some((b.manifest.clone(), dir, Ok(b.command.clone())));
+        }
+        let reserved: Vec<&str> = self.built_in.iter().map(|b| &*b.manifest.id).collect();
+        let (all, _) = installed(&self.folder, &reserved);
+        let addon = all.into_iter().find(|a| a.manifest.id == id)?;
+        let command = addon.manifest.command(&addon.dir, &system());
+        Some((addon.manifest, addon.dir, command))
+    }
+
+    fn run(&mut self, m: &Manifest, dir: PathBuf, command: &[OsString]) -> Result<(), String> {
         if m.needs_midi_out {
             let name = self.sounds.ready();
             let name = name.map_err(|e| format!("it needs a MIDI output. {e}"))?;
@@ -265,7 +291,7 @@ impl<S: Hands + 'static> Host<S> {
             say: self.say.clone(),
         };
         let init = |id| wire::init(id, self.model.name(), THEME);
-        let child = Child::start(&command, &addon.dir, init, Arc::new(reach))?;
+        let child = Child::start(command, &dir, init, Arc::new(reach))?;
         *lock(&self.ears.to) = Some(child.events());
         clear(&mut self.last);
         self.running = Some(Running {

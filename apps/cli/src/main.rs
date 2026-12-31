@@ -3,7 +3,9 @@
 
 use push_host::desk::Say;
 use push_host::folder::{Brought, Folder};
+use push_host::host::BuiltIn;
 use push_host::install::{Addon, install, installed, uninstall};
+use push_host::manifest::Manifest;
 use push_host::session::{self, Options, Way};
 use std::error::Error;
 use std::io::Write;
@@ -19,7 +21,7 @@ const HELP: &str = "push-forward-tethered run [ADD-ON]
         [--midi-out NAME | --external-out]
         [--midi-in NAME | --external-in]
             a port of this name, or the MIDI sockets of Push 3
-push-forward-tethered add-ons            what is installed
+push-forward-tethered add-ons            what there is to run
 push-forward-tethered install PATH [--replace]
             a folder, a .tar.gz or a .tgz
 push-forward-tethered uninstall ADD-ON
@@ -113,8 +115,43 @@ fn takes_one(command: &Command) -> bool {
     )
 }
 
+/// We start ourselves with this word to run a module: it then is a process of its own, as each add-on.
+const MODULE: &str = "module";
+
+fn module(id: Option<&String>) -> Result<(), String> {
+    let module = id.and_then(|id| push_modules::find(id));
+    let module = module.ok_or("this is only for the app itself. Try: run monitor")?;
+    module.run().map_err(|e| e.to_string())
+}
+
+fn built_in() -> std::io::Result<Vec<BuiltIn>> {
+    let me = std::env::current_exe()?;
+    let one = |m: &push_modules::Module| BuiltIn {
+        manifest: Manifest::built_in(
+            (m.id, m.name),
+            m.version,
+            m.description,
+            m.needs_midi_out,
+            m.needs_midi_in,
+        ),
+        command: vec![me.clone().into(), MODULE.into(), m.id.into()],
+    };
+    Ok(push_modules::ALL.iter().map(one).collect())
+}
+
+fn reserved() -> Vec<&'static str> {
+    push_modules::ALL.iter().map(|m| m.id).collect()
+}
+
 fn main() {
     let words: Vec<String> = std::env::args().skip(1).collect();
+    if words.first().is_some_and(|w| w == MODULE) {
+        if let Err(why) = module(words.get(1)) {
+            eprintln!("{why}");
+            std::process::exit(1);
+        }
+        return;
+    }
     let done = Line::read(&words).map_err(Into::into).and_then(act);
     if let Err(why) = done {
         for line in why.to_string().lines() {
@@ -135,7 +172,7 @@ fn act(l: Line) -> Done {
         Command::Addons => show(&table(&open(&l)?)),
         Command::Install => {
             let from = PathBuf::from(l.what.clone().unwrap_or_default());
-            let done = install(&open(&l)?, &from, l.replace)?;
+            let done = install(&open(&l)?, &from, l.replace, &reserved())?;
             left_out(&done.left_out);
             let m = done.manifest;
             show(&format!(
@@ -186,12 +223,18 @@ fn open(l: &Line) -> Result<Folder, Box<dyn Error + Send + Sync>> {
 }
 
 fn table(folder: &Folder) -> String {
-    let (good, bad) = installed(folder);
-    let mut out = String::new();
-    if good.is_empty() {
-        out += "No add-on is installed. push-forward-tethered install PATH\n";
+    let (good, bad) = installed(folder, &reserved());
+    let ids = good.iter().map(|a| a.manifest.id.len());
+    let wide = ids.chain(reserved().iter().map(|id| id.len())).max();
+    let wide = wide.unwrap_or(0);
+    let mut out = String::from("Built in:\n");
+    for m in push_modules::ALL {
+        out += &format!("  {:wide$}  {}: {}\n", m.id, m.name, m.description);
     }
-    let wide = good.iter().map(|a| a.manifest.id.len()).max().unwrap_or(0);
+    out += match good.is_empty() {
+        true => "No add-on is installed. push-forward-tethered install PATH\n",
+        false => "Installed:\n",
+    };
     for Addon { manifest: m, .. } in good {
         out += &format!("  {:wide$}  {} {}\n", m.id, m.name, m.version);
     }
@@ -201,9 +244,12 @@ fn table(folder: &Folder) -> String {
     out
 }
 
-/// Without a name only if there is no choice. Err: the list.
+/// Without a name only if one add-on is installed: the built-in ones do not count. Err: the list.
 fn choose(folder: &Folder, wanted: Option<&str>) -> Result<String, String> {
-    let (all, _) = installed(folder);
+    if let Some(w) = wanted.filter(|w| push_modules::find(w).is_some()) {
+        return Ok(w.into());
+    }
+    let (all, _) = installed(folder, &reserved());
     let why = match (wanted, &all[..]) {
         (Some(w), _) if all.iter().any(|a| a.manifest.id == w) => return Ok(w.into()),
         (None, [one]) => return Ok(one.manifest.id.clone()),
@@ -248,7 +294,7 @@ fn run(l: Line) -> Done {
         midi_in: l.midi_in,
     };
     let (say, printed) = printer()?;
-    let done = session::run(folder, &options, &stop, say.clone());
+    let done = session::run(folder, built_in()?, &options, &stop, say.clone());
     say(END.into());
     // a terminal that is held (Ctrl-S) must not hold us
     let _ = printed.recv_timeout(Duration::from_secs(1));
@@ -349,7 +395,12 @@ mod tests {
             let text = format!(r#"{{"id":"{id}","name":"N","exec":"x"}}"#);
             std::fs::write(dir.join("manifest.json"), text).unwrap();
         };
-        assert!(choose(&folder, None).unwrap_err().contains("install PATH"));
+        let list = choose(&folder, None).unwrap_err();
+        assert!(list.contains("install PATH"));
+        for m in push_modules::ALL {
+            assert!(list.contains(&format!("  {}", m.id)), "{list}");
+            assert_eq!(choose(&folder, Some(m.id)), Ok(m.id.into()));
+        }
         add("one");
         assert_eq!(choose(&folder, None), Ok("one".into()));
         add("two");

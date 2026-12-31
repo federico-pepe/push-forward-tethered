@@ -42,6 +42,19 @@ The checks: [plan of phase 4](../plans/2026-12-30-phase-4-host.md), task 7.
 | `example-python`, `example-node`, `example-go`, `example-rust`: same picture, pads in the color of the knob, Play, dark after Ctrl-C, values back after a restart | macOS: ok (2026-12-31) |
 | Linux and Windows with a Push | Not tried yet. Phase 8 |
 
+## Built-in modules (phase 6)
+
+The checks: [plan of phase 6](../plans/2026-12-31-phase-6-modules.md), task 8.
+
+| Check | Result |
+|---|---|
+| `monitor`, `thru`, `remap`, `beatcount`, `ui-demo` | macOS, Push 3: ok (2026-12-31) |
+| `seq` | macOS, Push 3: ok (2026-12-31). In a first run, the pads turned no step on or off. Cause not known. It did not happen again |
+| `padpointer`, both pages, with MPE | macOS, Push 3: ok (2026-12-31) |
+| `padpointer` with Polyphonic Aftertouch: a firm press selects | macOS, Push 3: ok (2026-12-31). At first it did nothing, because we did not read the message `A0` |
+| `monitor`, `seq`, `padpointer` on a Push 2 | Not tried yet |
+| Linux and Windows with a Push | Not tried yet. Phase 8 |
+
 ## Known limits
 
 - Without `--user-mode`, Live and an add-on share the Push. Live lights the pads for notes that arrive on its track, and a press of Play goes to both (seen with `gridseq` and `bcaseq` on 2026-12-30). Use `--user-mode`. We did not try `bcaseq` with it yet.

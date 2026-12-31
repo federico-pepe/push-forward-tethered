@@ -17,16 +17,18 @@ An add-on is a folder with a `manifest.json` and a program. The app starts the p
 | Go | 1.22 or newer | The module in [helpers/go](../helpers/go). The user needs no Go |
 | Rust | 1.92 or newer | The crate [push-addon](../crates/push-addon). The user needs no Rust |
 
-This repo is private for now. So Go and Rust find their helper only in a clone of it. In your copy of the example, change this:
+The helpers for Go and Rust are not published as packages yet. So Go and Rust find their helper only in a clone of it. In your copy of the example, change this:
 
 - Go: in `go.mod`, the path after `=>` to the folder `helpers/go` of your clone.
 - Rust: in `Cargo.toml`, the `path` to the folder `crates/push-addon` of your clone. Then add a line `[workspace]` at the end of the file, so that your add-on does not belong to the workspace of this repo.
+
+Larger examples in Rust are the [built-in modules](modules.md).
 
 ## manifest.json
 
 | Field | What it is |
 |---|---|
-| `id` | Letters, digits, `.`, `_`, `-`. At most 64. It is also the name of the folder |
+| `id` | Letters, digits, `.`, `_`, `-`. At most 64. It is also the name of the folder. The ids of the [built-in modules](modules.md) are not free |
 | `name`, `version`, `description`, `author` | Shown to the user. `name` must be there |
 | `exec` | How to start it, for example `python3 run.py` or `node run.js` |
 | `exec_platforms` | One command for each system: `darwin/arm64`, `darwin/amd64`, `linux/amd64`, `linux/arm64`, `windows/amd64`. If you use it, `exec` counts for nothing, and the add-on does not start on a system that is not there |
@@ -147,7 +149,7 @@ Node writes the fields as `valueScale`, Go as `ValueScale`. The states are `pf.O
 | `note(ch, note, vel)`, `note_off(ch, note)`, `cc(ch, cc, val)` | `ch` is 1 to 16 |
 | `clock()`, `start()`, `resume()`, `stop()` | MIDI clock, 24 for each quarter note, and Start, Continue, Stop |
 
-They are functions of `push`. In Rust, `push.midi()` gives them, and you can take that to another thread. If the app refuses a call, the reason is in the log, at most once in 5 seconds.
+They are functions of `push`. In Rust, `push.midi()` gives them, and you can take that to another thread. If the app refuses a call, the reason is in the log, at most once in 5 seconds. In Rust, your add-on also hears of each one in `refused(push, method, why)`, for example to show it on the screen. The other helpers do not have this yet.
 
 ## Save
 
@@ -159,7 +161,7 @@ A document can have at most 4 MiB. A longer one ends the add-on.
 
 Another version of your add-on can have saved something else. So look at the shape of `push.saved` before you use it, as the examples do.
 
-In Rust, `saved` and `save` are JSON text. The example uses `serde_json` for it.
+In Rust, `saved` and `save` are JSON text. The example uses `serde_json` for it. If the text is JSON but not what you expect, call `push.no_document(why)`: then nothing is written over it in this run.
 
 Do not keep your own files outside your folder. An update keeps files that only the old version has.
 

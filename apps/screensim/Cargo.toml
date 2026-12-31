@@ -6,5 +6,7 @@ publish = false
 
 [dependencies]
 png = "0.18"
+push-addon = { path = "../../crates/push-addon" }
 push-draw.workspace = true
 push-frame = { path = "../../crates/push-frame" }
+push-modules = { path = "../../crates/push-modules" }

@@ -1,20 +1,24 @@
 //! Draws a test picture, or one of an add-on, into a PNG. Needs no Push.
 #![forbid(unsafe_code)]
 
+use push_addon::{Event, Model, Push};
 use push_draw::widgets::{Theme, draw_vline};
 use push_draw::{Canvas, FRAME_H, FRAME_W, Rgba, decode, encode, layout, new_frame};
 use push_frame::wire::{self, FromChild};
-use push_frame::{Frame, Stats, render, scenes::SCENES};
+use push_frame::{Frame, KINDS, Stats, render, scenes::SCENES};
 use std::error::Error;
 use std::path::Path;
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 
 const USAGE: &str = "usage: screensim -scene NAME -out FILE.png [-raw] [-grid]
        screensim -ops FILE.json -out FILE.png [-raw] [-grid]
+       screensim -module ID [-page N] -out FILE.png [-raw] [-grid]
        screensim -list-scenes
 
   -ops   draws what an add-on answered to \"draw\"
+  -page  presses D-Pad right so many times first
   -raw   skips the colors of the panel, which has fewer
   -grid  shows the borders of the 8 columns";
 
@@ -30,12 +34,15 @@ fn main() -> ExitCode {
 
 fn run(mut args: impl Iterator<Item = String>) -> Result<(), Box<dyn Error>> {
     let (mut scene, mut ops, mut out, mut raw, mut grid) = (None, None, None, false, false);
+    let (mut module, mut page) = (None, 0);
     while let Some(a) = args.next() {
         let mut value = || args.next().ok_or(USAGE);
         // Go took one dash or two
         match a.trim_start_matches('-') {
             "scene" => scene = Some(value()?),
             "ops" => ops = Some(value()?),
+            "module" => module = Some(value()?),
+            "page" => page = value()?.parse().map_err(|_| USAGE)?,
             "out" => out = Some(value()?),
             "raw" => raw = true,
             "grid" => grid = true,
@@ -46,9 +53,10 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<(), Box<dyn Error>> {
             _ => return Err(USAGE.into()),
         }
     }
-    let f = match (scene, ops) {
-        (Some(name), None) => scene_of(&name)?,
-        (None, Some(path)) => answer(&std::fs::read_to_string(path)?)?,
+    let f = match (scene, ops, module) {
+        (Some(name), None, None) => scene_of(&name)?,
+        (None, None, Some(id)) => module_page(&id, page)?,
+        (None, Some(path), None) => answer(&std::fs::read_to_string(path)?)?,
         _ => return Err(USAGE.into()),
     };
     let out = out.ok_or(USAGE)?;
@@ -69,6 +77,27 @@ fn scene_of(name: &str) -> Result<Frame, String> {
     };
     let mut f = Frame::new();
     scene(&mut f);
+    Ok(f)
+}
+
+/// As it looks at the start, or after some presses of D-Pad right.
+fn module_page(id: &str, page: u8) -> Result<Frame, String> {
+    let module = push_modules::find(id).ok_or(format!("no module {id:?}"))?;
+    let ops = KINDS.map(String::from).to_vec();
+    let nowhere = Arc::new(|_| {});
+    let mut push = Push::new(Model::Push3, Theme::DEFAULT, ops, None, nowhere);
+    let mut addon = module.addon();
+    addon.start(&mut push)?;
+    for _ in 0..page {
+        let press = Event::Button {
+            cc: 45,
+            name: String::new(),
+            pressed: true,
+        };
+        addon.event(&mut push, &press);
+    }
+    let mut f = Frame::new();
+    addon.draw(&mut push, &mut f);
     Ok(f)
 }
 
@@ -138,6 +167,23 @@ mod tests {
             assert!(px.chunks(3).any(|p| p != &px[..3]), "{name}");
         }
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn every_module_makes_a_picture() {
+        for m in push_modules::ALL {
+            let mut before = None;
+            for page in 0..8 {
+                let (c, stats) = picture(&module_page(m.id, page).unwrap(), true, false);
+                assert_eq!(stats, Stats::default(), "{} {page}", m.id);
+                assert!(c.pixels().iter().any(|p| p.r > 200), "{} {page}", m.id);
+                if m.id == "ui-demo" {
+                    assert!(before.is_none_or(|b| b != c.pixels()), "{page}");
+                }
+                before = Some(c.pixels().to_vec());
+            }
+        }
+        assert!(args(&["-module", "x", "-out", "y"]).is_err());
     }
 
     #[test]

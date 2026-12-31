@@ -207,6 +207,46 @@ fn a_refused_note_is_logged_once_in_5_seconds() {
     assert_eq!(said.matches("send_note: no port").count(), 1);
 }
 
+#[test]
+fn an_addon_hears_each_refusal() {
+    #[derive(Default)]
+    struct Hears(Arc<Mutex<Vec<String>>>);
+    impl Addon for Hears {
+        fn refused(&mut self, _: &mut Push, method: &str, why: &str) {
+            self.0.lock().unwrap().push(format!("{method}: {why}"));
+        }
+    }
+    let heard = Arc::default();
+    let paper = Paper::default();
+    let mut lines = vec![init(), no_doc(), wire::done(4)];
+    lines.extend((0..3).map(|_| wire::refused(4, "no port")));
+    let addon: Box<dyn Addon> = Box::new(Hears(Arc::clone(&heard)));
+    run_on(Cursor::new(lines.concat()), paper.clone(), addon).unwrap();
+    assert_eq!(*heard.lock().unwrap(), ["send_note: no port"; 3]);
+    let said = String::from_utf8(paper.0.lock().unwrap().clone()).unwrap();
+    assert_eq!(said.matches("send_note: no port").count(), 1);
+}
+
+#[test]
+fn an_addon_can_give_up_its_document() {
+    struct Picky;
+    impl Addon for Picky {
+        fn start(&mut self, push: &mut Push) -> Result<(), String> {
+            push.no_document("no cat in it");
+            Ok(())
+        }
+        fn close(&mut self, push: &mut Push) {
+            push.save("{}").unwrap();
+        }
+    }
+    let paper = Paper::default();
+    let lines = [init(), wire::stored(1, Some("{}")).unwrap(), wire::close(2)];
+    run_on(Cursor::new(lines.concat()), paper.clone(), Picky).unwrap();
+    let said = String::from_utf8(paper.0.lock().unwrap().clone()).unwrap();
+    assert!(said.contains("nothing is saved in this run: no cat in it"));
+    assert!(!said.contains("store_set"), "{said}");
+}
+
 /// Text until the sender is gone.
 struct Slow(Receiver<String>);
 

@@ -91,6 +91,8 @@ pub fn decode(model: Model, bytes: &[u8]) -> Option<Event> {
             cc: first,
             pressed: second? > 0,
         }),
+        // Polyphonic Aftertouch: a setting of the Push, in place of MPE
+        0xA0 if (36..=99).contains(&first) => expression(Expr::Pressure, second?.into()),
         0xD0 => expression(Expr::Pressure, first.into()),
         0xE0 if channel > 1 => expression(Expr::Bend, u16::from(first) | u16::from(second?) << 7),
         _ => None,
@@ -151,6 +153,22 @@ mod tests {
         assert_eq!(d(&[0xB1, 74, 64]), expr(2, Expr::Slide, 64));
         assert_eq!(d(&[0xE1, 0, 64]), expr(2, Expr::Bend, 8192));
         assert_eq!(d(&[0xD0, 50]), expr(1, Expr::Pressure, 50));
+    }
+
+    /// From a Push 3 with Polyphonic Aftertouch, 2026-12-31: a pad held firmly.
+    #[test]
+    fn pressure_of_one_pad_is_pressure() {
+        for model in [Model::Push2, Model::Push3] {
+            let want = Event::Expression {
+                channel: 1,
+                kind: Expr::Pressure,
+                value: 0x7F,
+            };
+            assert_eq!(decode(model, &[0xA0, 0x44, 0x7F]), Some(want));
+            // not a pad, and cut off
+            assert_eq!(decode(model, &[0xA0, 0x0C, 0x7F]), None);
+            assert_eq!(decode(model, &[0xA0, 0x44]), None);
+        }
     }
 
     #[test]

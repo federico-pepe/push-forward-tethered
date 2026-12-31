@@ -44,7 +44,7 @@ The app starts your program in the folder of the add-on. It writes to your stdin
 - Pads: `col` and `row` count from the bottom left, 0 to 7. `note` is 36 to 99. With MPE, `channel` changes with each note.
 - Encoders: `index` is 0 to 7 above the screen and -1 for the others. `delta` can be more than 1.
 - A button without a name has no `name`. An encoder or a touch always has one.
-- `expression`: `kind` is `pressure`, `slide` or `bend`.
+- `expression`: `kind` is `pressure`, `slide` or `bend`. A setting of the Push 3 decides what comes. With MPE, all three come, on the channel of the pad. With Polyphonic Aftertouch, only `pressure` comes, on channel 1. It does not say which pad.
 - `external_midi` comes from other programs. `raw` is base64. It needs `"needs_midi_in": true` in the manifest.
 
 `draw` asks for one picture. The next `draw` comes after your answer.
@@ -135,7 +135,7 @@ The screen is 960 x 160. An operation is `{"kind": ..., "params": {...}}`. They 
 | `padgrid` | `x`, `y`, `cell`, `colors` (rows of colors, row 0 at the bottom) |
 | `envelope` | `x`, `y`, `w`, `h`, `points`, `c` |
 
-`image` is in `supported_ops` too, but only modules in the app can use it.
+`image` is in `supported_ops` too, but no add-on can use it. The built-in modules cannot either: they use these messages too.
 
 The parts have names that start with a big letter. You can leave out each of them.
 

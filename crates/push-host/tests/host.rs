@@ -3,7 +3,8 @@
 use push_draw::Canvas;
 use push_host::desk::{Desk, Hands, Say};
 use push_host::folder::Folder;
-use push_host::host::{Ears, Host, ears};
+use push_host::host::{BuiltIn, Ears, Host, ears};
+use push_host::manifest::Manifest;
 use push_host::store::Store;
 use push_host::wires::{Port, Sounds};
 use push_tether::{Event, MidiError, Mode, Model};
@@ -70,6 +71,20 @@ impl Drop for Room {
     }
 }
 
+/// Each has "The" and its id as name.
+fn built_in() -> Vec<BuiltIn> {
+    let one = |id: &str, program: &str, fault: &str| BuiltIn {
+        manifest: Manifest::built_in((id, &format!("The {id}")), "1", "", true, false),
+        command: vec![program.into(), fault.into()],
+    };
+    let probe = env!("CARGO_BIN_EXE_test-addon");
+    vec![
+        one("in-good", probe, "good"),
+        one("in-crash", probe, "crashes-on-pad"),
+        one("in-gone", "/no/such/program", ""),
+    ]
+}
+
 /// `faults`: one add-on each. `ports`: are there any?
 fn room(faults: &[&str], ports: bool) -> Room {
     static N: AtomicU32 = AtomicU32::new(0);
@@ -110,7 +125,16 @@ fn room(faults: &[&str], ports: bool) -> Room {
     });
     let ears = ears(Model::Push3);
     let hear = ears.0.clone();
-    let host = Host::new(folder.clone(), desk, ears, sounds, open_in, "serial:1", say);
+    let host = Host::new(
+        folder.clone(),
+        built_in(),
+        desk,
+        ears,
+        sounds,
+        open_in,
+        "serial:1",
+        say,
+    );
     Room {
         host: Some(host),
         ears: hear,
@@ -215,6 +239,41 @@ fn after_a_crash_it_is_dark_and_quiet() {
     // and again
     r.host().start("crashes-on-pad").unwrap();
     r.until("a picture", Room::shows_addon);
+}
+
+#[test]
+fn a_built_in_module_runs() {
+    // the folder of an installed one with the same id does not count
+    let mut r = room(&["in-good", "good"], true);
+    std::fs::write(r.folder.addons().join("in-good/manifest.json"), "{").unwrap();
+    r.host().start("in-good").unwrap();
+    r.until("a picture", Room::shows_addon);
+    r.press();
+    r.until("both notes", |r| r.has("midi [145, 61, 100]"));
+    r.host().start("good").unwrap();
+    r.until("a picture", Room::shows_addon);
+    assert!(!r.said().iter().any(|l| l.contains("did not end")));
+}
+
+#[test]
+fn a_module_that_crashes_is_said_on_the_push() {
+    let mut r = room(&[], true);
+    r.host().start("in-crash").unwrap();
+    r.until("a picture", Room::shows_addon);
+    r.press();
+    r.until("the end", |r| !r.host.as_ref().unwrap().runs());
+    assert!(r.has("say The in-crash stopped: KeyError: 'x'"));
+    r.draw();
+    assert!(r.canvas.pixels().iter().any(|p| p.r > 200), "no message");
+    assert_eq!(r.said().last().unwrap(), "clear");
+}
+
+#[test]
+fn a_module_without_its_program_is_an_error() {
+    let mut r = room(&[], true);
+    let why = r.host().start("in-gone").unwrap_err();
+    assert!(why.contains("/no/such/program"), "{why}");
+    assert!(!r.host().runs());
 }
 
 #[test]
@@ -352,7 +411,7 @@ fn real_addons() {
     let all = std::env::var_os("ADDONS").expect("ADDONS");
     for from in std::env::split_paths(&all) {
         let mut r = room(&[], true);
-        let done = push_host::install::install(&r.folder, &from, false).unwrap();
+        let done = push_host::install::install(&r.folder, &from, false, &[]).unwrap();
         let id = done.manifest.id;
         r.host().start(&id).unwrap();
         let start = Instant::now();
