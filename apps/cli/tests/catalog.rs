@@ -60,7 +60,9 @@ fn room() -> Room {
     });
     let r = Room { path, host, pages };
     let entry = |id: &str| {
-        format!(r#"{{"id":"{id}","name":"N","needs":"Python 3","github_repo":"x/{id}","asset_name":"{id}.tgz"}}"#)
+        format!(
+            r#"{{"id":"{id}","name":"N","needs":"Python 3","github_repo":"x/{id}","asset_name":"{id}.tgz"}}"#
+        )
     };
     let entries = [entry("a"), entry("b"), entry("seq")].join(",");
     let list = format!(r#"{{"catalog_version":1,"entries":[{entries}]}}"#);
