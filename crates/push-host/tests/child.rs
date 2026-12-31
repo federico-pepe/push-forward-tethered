@@ -114,13 +114,26 @@ fn a_good_one() {
     );
 }
 
+/// A look counts for 100 ms at most, so on a slow computer the 10 s take longer. Counted here in the
+/// same way.
 #[test]
 fn does_not_answer_to_init() {
     let (mut child, _) = start("no-answer-to-init");
-    let start = Instant::now();
-    assert_eq!(ended(&mut child), "it did not answer within 10 s");
-    let took = start.elapsed().as_secs_f32();
-    assert!((9.9..14.0).contains(&took), "{took}");
+    let (start, mut last) = (Instant::now(), Instant::now());
+    let (mut counted, mut looks) = (Duration::ZERO, 0);
+    let why = loop {
+        let now = Instant::now();
+        counted += (now - last).min(Duration::from_millis(100));
+        (last, looks) = (now, looks + 1);
+        match child.picture(WAIT) {
+            Picture::Starting if start.elapsed().as_secs() < 60 => std::thread::sleep(WAIT),
+            Picture::Ended(why) => break why,
+            other => panic!("{other:?} after {looks} looks, {counted:?}"),
+        }
+    };
+    assert_eq!(why, "it did not answer within 10 s");
+    let counted = counted.as_secs_f32();
+    assert!((9.9..10.5).contains(&counted), "{counted}, {looks} looks");
 }
 
 #[test]

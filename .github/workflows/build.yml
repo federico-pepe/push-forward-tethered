@@ -24,6 +24,11 @@ jobs:
       - name: ALSA and WebKitGTK headers
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev libwebkit2gtk-4.1-dev pkg-config
+      # built dependencies, never our own crates. After a failed build too
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.os }}
+          cache-on-failure: true
       # the oldest versions that the helpers for add-ons promise
       - uses: actions/setup-python@v7
         with:
@@ -37,7 +42,8 @@ jobs:
           cache: false
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
-      - run: cargo test --locked
+      # all that fails in one run
+      - run: cargo test --locked --no-fail-fast
       - run: cargo build --release --locked
       - name: The programs need nothing but the system
         shell: bash
