@@ -4,6 +4,7 @@
 use crate::event::Event;
 use crate::frame::{Frame, KINDS, Op, WireOp};
 use crate::json::{Bad, Raw, Wire, one_line, parse as read, wire_struct, write_str};
+use push_draw::Rgba;
 use push_draw::widgets::Theme;
 use std::fmt::{self, Write as _};
 use std::io::{self, Read};
@@ -205,7 +206,7 @@ pub fn parse(line: &str) -> Result<FromChild, Bad> {
         };
         return Ok(FromChild::Answer { id: e.id, result });
     }
-    let call = call(&e.method, e.params.0.as_deref());
+    let call = asked(&e.method, e.params.0.as_deref());
     Ok(FromChild::Call {
         id: e.id,
         method: e.method,
@@ -213,7 +214,7 @@ pub fn parse(line: &str) -> Result<FromChild, Bad> {
     })
 }
 
-fn call(method: &str, params: Option<&str>) -> Result<Call, String> {
+fn asked(method: &str, params: Option<&str>) -> Result<Call, String> {
     fn p<T: Wire>(params: Option<&str>) -> Result<T, String> {
         read(params.ok_or("no params")?).map_err(|e| format!("params: {e}"))
     }
@@ -268,6 +269,208 @@ pub fn picture(result: Option<&str>) -> Result<(Frame, i32), Bad> {
         });
     }
     Ok((f, drawn.failed))
+}
+
+// ---- the side of the add-on
+
+/// What an add-on hears from the app. Ids are not looked at: 0 is none.
+#[derive(Clone, PartialEq, Debug)]
+pub enum ToChild {
+    Init {
+        id: i64,
+        device: String,
+        theme: Theme,
+        ops: Vec<String>,
+    },
+    Handle(Event),
+    Draw {
+        id: i64,
+    },
+    Close {
+        id: i64,
+    },
+    /// To a call of the add-on.
+    Answer {
+        id: i64,
+        result: Result<Option<String>, String>,
+    },
+    /// From a newer app. Refuse it if it has an id.
+    Unknown {
+        id: i64,
+        method: String,
+    },
+}
+
+wire_struct! {
+    struct Init {
+        device: String = "device",
+        theme: Raw = "theme",
+        ops: Vec<String> = "supported_ops",
+    }
+}
+wire_struct! {
+    struct Handle { kind: String = "kind", data: Raw = "data", }
+}
+wire_struct! {
+    struct Doc { doc: Raw = "doc", }
+}
+
+/// One line from the app. Err: not a message, go on with the next.
+pub fn heard(line: &str) -> Result<ToChild, Bad> {
+    let e: Envelope = read(line)?;
+    let (id, params) = (e.id, e.params.0.unwrap_or_else(|| "null".into()));
+    Ok(match e.method.as_str() {
+        "" => ToChild::Answer {
+            id,
+            result: if e.error.is_empty() {
+                Ok(e.result.0)
+            } else {
+                Err(e.error)
+            },
+        },
+        "init" => {
+            let i: Init = read(&params)?;
+            ToChild::Init {
+                id,
+                device: i.device,
+                theme: theme(i.theme.0.as_deref())?,
+                ops: i.ops,
+            }
+        }
+        "handle" => {
+            let h: Handle = read(&params)?;
+            let event = Event::read(&h.kind, h.data.0.as_deref().unwrap_or("null"))?;
+            event.map_or(
+                ToChild::Unknown {
+                    id,
+                    method: format!("handle {}", h.kind),
+                },
+                ToChild::Handle,
+            )
+        }
+        "draw" => ToChild::Draw { id },
+        "close" => ToChild::Close { id },
+        _ => ToChild::Unknown {
+            id,
+            method: e.method,
+        },
+    })
+}
+
+/// A color that is missing is the one of the default.
+fn theme(from: Option<&str>) -> Result<Theme, Bad> {
+    let mut t = Theme::DEFAULT;
+    let from = from.filter(|f| *f != "null").unwrap_or("{}");
+    crate::json::object(from, |r, name| {
+        let color = match name {
+            "black" => &mut t.black,
+            "white" => &mut t.white,
+            "gray" => &mut t.gray,
+            "dark_gray" => &mut t.dark_gray,
+            "select" => &mut t.select,
+            "dir_color" => &mut t.dir_color,
+            "accent" => &mut t.accent,
+            "on_color" => &mut t.on_color,
+            "off_color" => &mut t.off_color,
+            "crumb_bg" => &mut t.crumb_bg,
+            "crumb_col" => &mut t.crumb_col,
+            "status_bg" => &mut t.status_bg,
+            "status_col" => &mut t.status_col,
+            _ => return r.skip().map(drop),
+        };
+        let mut four = Vec::<u8>::new();
+        four.read(r)?;
+        if let [r, g, b, a] = four[..] {
+            *color = Rgba { r, g, b, a };
+        }
+        Ok(())
+    })?;
+    Ok(t)
+}
+
+/// A call to the app. `id` 0: without one, so there is no answer.
+pub fn call(id: i64, call: &Call) -> String {
+    line(|s| {
+        s.push('{');
+        if id != 0 {
+            write!(s, r#""id":{id},"#)?;
+        }
+        write!(s, r#""method":"{}""#, call.method())?;
+        let mut with = |p: &dyn Fn(&mut String) -> fmt::Result| {
+            s.push_str(r#","params":"#);
+            p(s)
+        };
+        match call.clone() {
+            Call::SetPad { note, color } => with(&|s| SetPad { note, color }.write(s))?,
+            Call::SetButton { cc, color } => with(&|s| SetButton { cc, color }.write(s))?,
+            Call::SendCc { ch, cc, val } => with(&|s| SendCc { ch, cc, val }.write(s))?,
+            Call::SendNote { ch, note, vel } => with(&|s| SendNote { ch, note, vel }.write(s))?,
+            Call::NoteOff { ch, note } => with(&|s| NoteOff { ch, note }.write(s))?,
+            Call::Log(message) => with(&|s| {
+                Log {
+                    message: message.clone(),
+                }
+                .write(s)
+            })?,
+            Call::StoreSet(doc) => with(&|s| write!(s, r#"{{"doc":{doc}}}"#))?,
+            Call::SendClock
+            | Call::SendStart
+            | Call::SendContinue
+            | Call::SendStop
+            | Call::StoreGet => {}
+        }
+        s.push('}');
+        Ok(())
+    })
+}
+
+impl Call {
+    pub fn method(&self) -> &'static str {
+        match self {
+            Self::SetPad { .. } => "set_pad",
+            Self::SetButton { .. } => "set_button",
+            Self::SendCc { .. } => "send_cc",
+            Self::SendNote { .. } => "send_note",
+            Self::NoteOff { .. } => "note_off",
+            Self::SendClock => "send_clock",
+            Self::SendStart => "send_start",
+            Self::SendContinue => "send_continue",
+            Self::SendStop => "send_stop",
+            Self::Log(_) => "log",
+            Self::StoreGet => "store_get",
+            Self::StoreSet(_) => "store_set",
+        }
+    }
+}
+
+/// Answers `draw`. An `image` cannot go over the wire and counts as failed.
+pub fn drawn(id: i64, f: &Frame) -> String {
+    let mut failed = f.failed();
+    let mut ops = String::new();
+    for op in f.ops() {
+        if op.kind == "image" {
+            failed += 1;
+            continue;
+        }
+        if !ops.is_empty() {
+            ops.push(',');
+        }
+        let params = op.params.as_deref().unwrap_or("null");
+        let kind = &op.kind;
+        ops.push_str(&format!(r#"{{"kind":"{kind}","params":{params}}}"#));
+    }
+    line(|s| {
+        write!(
+            s,
+            r#"{{"id":{id},"result":{{"ops":[{ops}],"failed":{failed}}}}}"#
+        )
+    })
+}
+
+/// The answer to `store_get`. None: nothing saved yet.
+pub fn document(result: Option<&str>) -> Result<Option<String>, Bad> {
+    let doc = read::<Doc>(result.unwrap_or("null"))?.doc.0;
+    Ok(doc.filter(|d| d != "null"))
 }
 
 // ---- lines
@@ -395,6 +598,93 @@ mod tests {
 
     fn lines(b: &[u8], n: usize) -> Vec<Option<String>> {
         Lines::new(Parts(b, n)).map(Result::ok).collect()
+    }
+
+    #[test]
+    fn calls_come_back() {
+        let calls = [
+            Call::SetPad {
+                note: 36,
+                color: 11,
+            },
+            Call::SetButton { cc: 85, color: 1 },
+            Call::SendCc {
+                ch: 1,
+                cc: 2,
+                val: 3,
+            },
+            Call::SendNote {
+                ch: 16,
+                note: 60,
+                vel: 127,
+            },
+            Call::NoteOff { ch: 16, note: 60 },
+            Call::SendClock,
+            Call::SendStart,
+            Call::SendContinue,
+            Call::SendStop,
+            Call::Log("\u{fc} \"\n".into()),
+            Call::StoreGet,
+            Call::StoreSet(r#"{"a":[1,"\u00fc"]}"#.into()),
+        ];
+        for c in calls {
+            let method = c.method().to_owned();
+            let text = call(7, &c);
+            assert_eq!(text.find('\n'), Some(text.len() - 1));
+            let is = FromChild::Call {
+                id: 7,
+                method,
+                call: Ok(c.clone()),
+            };
+            assert_eq!(parse(&text), Ok(is));
+            assert!(!call(0, &c).contains("\"id\""));
+        }
+    }
+
+    #[test]
+    fn a_picture_comes_back() {
+        for (name, scene) in crate::scenes::SCENES {
+            let mut f = Frame::new();
+            scene(&mut f);
+            f.hline(1, 2, 3, Rgba::default());
+            f.arc(1, 2, 3, f64::NAN, Rgba::default());
+            let Ok(FromChild::Answer { id: 9, result }) = parse(&drawn(9, &f)) else {
+                panic!("{name}");
+            };
+            let (back, failed) = picture(result.unwrap().as_deref()).unwrap();
+            assert_eq!((back.ops(), failed), (f.ops(), 1), "{name}");
+        }
+        let mut f = Frame::new();
+        f.image(0, 0, push_draw::Canvas::new(1, 1));
+        assert!(drawn(1, &f).contains(r#""ops":[],"failed":1"#));
+    }
+
+    #[test]
+    fn hears_answers_and_what_is_new() {
+        let answer = |line: &str| match heard(line) {
+            Ok(ToChild::Answer { id: 3, result }) => result.map(|r| document(r.as_deref())),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(answer(&done(3)), Ok(Ok(None)));
+        assert_eq!(answer(&refused(3, "no")), Err("no".into()));
+        let doc = stored(3, Some("{ \"a\": 1 }")).unwrap();
+        assert_eq!(answer(&doc), Ok(Ok(Some(r#"{"a":1}"#.into()))));
+        assert_eq!(answer(&stored(3, Some("null")).unwrap()), Ok(Ok(None)));
+
+        let unknown = |line| matches!(heard(line), Ok(ToChild::Unknown { .. }));
+        assert!(unknown(r#"{"id":1,"method":"resize"}"#));
+        assert!(unknown(
+            r#"{"method":"handle","params":{"kind":"tilt","data":{}}}"#
+        ));
+        assert!(heard("no JSON").is_err());
+        let bare = heard(r#"{"id":1,"method":"init"}"#).unwrap();
+        let is = ToChild::Init {
+            id: 1,
+            device: String::new(),
+            theme: Theme::DEFAULT,
+            ops: vec![],
+        };
+        assert_eq!(bare, is);
     }
 
     #[test]

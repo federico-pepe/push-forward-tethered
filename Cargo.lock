@@ -194,6 +194,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "example-rust"
+version = "1.0.0"
+dependencies = [
+ "push-addon",
+ "serde_json",
+]
+
+[[package]]
 name = "fdeflate"
 version = "0.3.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -618,6 +626,16 @@ dependencies = [
  "push-draw",
  "push-host",
  "push-tether",
+]
+
+[[package]]
+name = "push-addon"
+version = "0.1.0"
+dependencies = [
+ "push-draw",
+ "push-frame",
+ "push-map",
+ "serde_json",
 ]
 
 [[package]]

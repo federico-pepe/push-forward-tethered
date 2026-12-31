@@ -46,3 +46,12 @@ Add-ons in any language talk JSON lines over stdin and stdout. Existing add-ons 
 - Never hold the lock of the desk while an add-on closes: its last calls need it.
 - An add-on can crash, hang, or write without end. For each such fault, `crates/push-host/src/bin/test-addon.rs` has a mode and a test.
 - With real add-ons, but without a Push: `ADDONS=/one:/two cargo test -p push-host --test host -- --ignored --nocapture`. For `arrangement` set `ARRANGEMENT_ADDR=tcp:127.0.0.1:1`, else it looks for Live.
+
+## Helpers for add-ons
+
+`crates/push-addon` (Rust), `helpers/python`, `helpers/node` and `helpers/go` do the same. Guide: [docs/add-ons.md](docs/add-ons.md). Rules:
+
+- Change one, change all, and the probe of each (`crates/push-addon/src/bin/probe.rs`, `tests/probes`). `cargo test -p push-addon --test four` starts all four and compares each line. It needs Python, Node and Go. `WITHOUT=go,node` leaves languages out, `PYTHON=/usr/bin/python3` takes another one.
+- No packages: Python 3.9, Node 18 and Go 1.22 with their standard libraries.
+- The tables of colors and buttons, and the copies of the helpers in `examples/`, are made: `WRITE=1 cargo test -p push-addon --test tables`. Never edit them.
+- A new operation or message goes into `push-frame`, all four helpers, [docs/protocol.md](docs/protocol.md) and [docs/add-ons.md](docs/add-ons.md).

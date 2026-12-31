@@ -1,0 +1,8 @@
+{
+  "id": "example-node",
+  "name": "Example (Node)",
+  "version": "1.0.0",
+  "description": "Knobs, pads and a button, with the helper for Node",
+  "author": "push-forward-tethered",
+  "exec": "node run.js"
+}

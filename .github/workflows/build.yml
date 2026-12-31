@@ -24,6 +24,17 @@ jobs:
       - name: ALSA headers
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev pkg-config
+      # the oldest versions that the helpers for add-ons promise
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.9"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "18"
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.22"
+          cache: false
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked

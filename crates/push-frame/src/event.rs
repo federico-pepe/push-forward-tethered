@@ -1,6 +1,6 @@
-//! What an add-on hears. Made from `push_tether::Event` by the app.
+//! What an add-on hears. Made from `push_tether::Event` by the app, read again by `push-addon`.
 
-use crate::json::{Wire, wire_struct};
+use crate::json::{Bad, Wire, parse, wire_struct};
 use std::fmt;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -88,6 +88,67 @@ impl Event {
         }
     }
 
+    /// None: a kind that we do not know, from a newer app.
+    pub(crate) fn read(kind: &str, data: &str) -> Result<Option<Event>, Bad> {
+        Ok(Some(match kind {
+            "pad" => {
+                let p: Pad = parse(data)?;
+                Self::Pad {
+                    note: p.note,
+                    col: p.col,
+                    row: p.row,
+                    channel: p.channel,
+                    velocity: p.velocity,
+                    pressed: p.pressed,
+                }
+            }
+            "button" => {
+                let Button { cc, name, pressed } = parse(data)?;
+                Self::Button { cc, name, pressed }
+            }
+            "encoder" => {
+                let e: Encoder = parse(data)?;
+                Self::Encoder {
+                    cc: e.cc,
+                    index: e.index,
+                    delta: e.delta,
+                    name: e.name,
+                }
+            }
+            "touch" => {
+                let t: Touch = parse(data)?;
+                Self::Touch {
+                    note: t.note,
+                    name: t.name,
+                    touched: t.touched,
+                }
+            }
+            "expression" => {
+                let e: Express = parse(data)?;
+                let kind = match e.kind.as_str() {
+                    "pressure" => Expression::Pressure,
+                    "slide" => Expression::Slide,
+                    "bend" => Expression::Bend,
+                    _ => return Ok(None),
+                };
+                Self::Expression {
+                    channel: e.channel,
+                    kind,
+                    value: e.value,
+                }
+            }
+            "external_midi" => {
+                let raw = parse::<External>(data)?.raw;
+                let bad = Bad {
+                    what: "no base64",
+                    at: 0,
+                };
+                Self::ExternalMidi(bytes(&raw).ok_or(bad)?)
+            }
+            _ => return Ok(None),
+        }))
+    }
+
     pub(crate) fn write(&self, out: &mut String) -> fmt::Result {
         match self.clone() {
             Self::Pad {
@@ -151,8 +212,31 @@ impl Event {
     }
 }
 
+const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/// None: not base64.
+fn bytes(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut rest = text.as_bytes();
+    while let Some((four, after)) = rest.split_first_chunk::<4>() {
+        let end = if after.is_empty() {
+            four.iter().rev().take_while(|c| **c == b'=').count()
+        } else {
+            0
+        };
+        let mut n = 0u32;
+        for c in &four[..4 - end] {
+            n = n << 6 | LETTERS.iter().position(|l| l == c)? as u32;
+        }
+        n <<= 6 * end;
+        out.extend(n.to_be_bytes()[1..].iter().take(3usize.checked_sub(end)?));
+        rest = after;
+    }
+    // "=" alone in a group of four is none
+    (rest.is_empty() && !text.ends_with("===")).then_some(out)
+}
+
 fn base64(raw: &[u8]) -> String {
-    const LETTERS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for three in raw.chunks(3) {
         let n = three.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - three.len()));
@@ -162,4 +246,32 @@ fn base64(raw: &[u8]) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn midi_is_bytes_again() {
+        for n in 0..6 {
+            let raw: Vec<u8> = (0..n).map(|i| 0xF8 - 7 * i).collect();
+            assert_eq!(bytes(&base64(&raw)), Some(raw));
+        }
+        assert_eq!(bytes("+A=="), Some(vec![0xF8]));
+    }
+
+    #[test]
+    fn bad_base64_is_bad() {
+        for bad in ["+", "+A=", "+A==+A==", "+*==", "====", "A===", "=A=="] {
+            assert_eq!(bytes(bad), None, "{bad}");
+        }
+        assert!(Event::read("external_midi", r#"{"raw":"+"}"#).is_err());
+    }
+
+    #[test]
+    fn a_new_kind_is_no_fault() {
+        assert_eq!(Event::read("tilt", r#"{"x":1}"#), Ok(None));
+        assert!(Event::read("pad", r#"{"note":300}"#).is_err());
+    }
 }
