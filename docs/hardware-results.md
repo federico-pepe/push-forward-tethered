@@ -35,6 +35,13 @@ The checks: [plan of phase 4](../plans/2026-12-30-phase-4-host.md), task 7.
 | First start: the old folder does not change | macOS: ok (2026-12-30). 426 files with the same hash |
 | Linux and Windows with a Push | Not tried yet. Phase 8 |
 
+## Examples for add-on authors (phase 5)
+
+| Check | Result |
+|---|---|
+| `example-python`, `example-node`, `example-go`, `example-rust`: same picture, pads in the color of the knob, Play, dark after Ctrl-C, values back after a restart | macOS: ok (2026-12-31) |
+| Linux and Windows with a Push | Not tried yet. Phase 8 |
+
 ## Known limits
 
 - Without `--user-mode`, Live and an add-on share the Push. Live lights the pads for notes that arrive on its track, and a press of Play goes to both (seen with `gridseq` and `bcaseq` on 2026-12-30). Use `--user-mode`. We did not try `bcaseq` with it yet.

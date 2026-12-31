@@ -418,6 +418,37 @@ fn events() -> Vec<Event> {
     ]
 }
 
+/// `push-addon` reads what the app writes.
+#[test]
+fn hears_what_we_send() {
+    use wire::ToChild;
+    let mut n = 0;
+    for r in recording("messages").iter().filter(|r| r[0] == "to_child") {
+        let line = text(&r[1]);
+        let again = match wire::heard(line).unwrap() {
+            ToChild::Init {
+                id,
+                device,
+                theme,
+                ops,
+            } => {
+                assert_eq!(ops, push_frame::KINDS);
+                wire::init(id, &device, &theme)
+            }
+            ToChild::Handle(e) => wire::handle(&e),
+            ToChild::Draw { id } => wire::draw(id),
+            ToChild::Close { id } => wire::close(id),
+            // answers: their own test
+            ToChild::Answer { .. } => continue,
+            ToChild::Unknown { method, .. } => panic!("{method}"),
+        };
+        let value = |s: &str| serde_json::from_str::<Value>(s).unwrap();
+        assert_eq!(value(&again), value(line));
+        n += 1;
+    }
+    assert!(n > 8, "{n}");
+}
+
 #[test]
 fn lines_to_the_child_are_the_same() {
     let mut ours = vec![wire::init(1, "Push 3", &Theme::DEFAULT), wire::draw(2)];

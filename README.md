@@ -4,7 +4,7 @@ PushForward for an Ableton Push 2 or Push 3 that is connected to a computer (con
 
 It replaces [push-tethered-app](https://github.com/federico-pepe/push-tethered-app), which is written in Go, and shares its drawing code with [PushForward](https://github.com/keremimo/push-forward).
 
-**Status: phase 4 of 9. Add-ons run from the terminal. There is no app with windows yet.**
+**Status: phase 5 of 9. Add-ons run from the terminal, and there are helpers to write one. There is no app with windows yet.**
 
 ## Run an add-on
 
@@ -38,6 +38,10 @@ The first start copies the add-ons and settings of `push-tethered-app`. The old 
 
 **If an add-on stops**, the Push shows the reason, and the app goes on. If an add-on does not answer, its last picture stays with a message.
 
+## Write an add-on
+
+Use Python, Node, Go, Rust, or another language that reads and writes lines. Start with the [guide](docs/add-ons.md) and one of the [examples](examples). All messages: [protocol.md](docs/protocol.md).
+
 ## Programs that try the parts
 
 | Command | What it does |
@@ -52,6 +56,7 @@ What works where: [prototype](docs/prototype-results.md), [hardware layer](docs/
 
 - [Roadmap](plans/2026-12-29-roadmap.md)
 - [Plan of the hardware layer](plans/2026-12-29-phase-2-hardware.md)
+- [Plan of the helpers and examples](plans/2026-12-31-phase-5-helpers.md)
 - [Plan of the host and the add-ons](plans/2026-12-30-phase-4-host.md)
 - [Plan of the messages and the drawing](plans/2026-12-30-phase-3-protocol-drawing.md)
 - [Plan of the prototype](plans/2026-12-29-prototype.md)

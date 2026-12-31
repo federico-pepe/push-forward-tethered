@@ -1,0 +1,14 @@
+{
+  "id": "example-python",
+  "name": "Example (Python)",
+  "version": "1.0.0",
+  "description": "Knobs, pads and a button, with the helper for Python",
+  "author": "push-forward-tethered",
+  "exec_platforms": {
+    "darwin/arm64": "python3 run.py",
+    "darwin/amd64": "python3 run.py",
+    "linux/amd64": "python3 run.py",
+    "linux/arm64": "python3 run.py",
+    "windows/amd64": "python run.py"
+  }
+}

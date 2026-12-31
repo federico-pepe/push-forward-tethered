@@ -280,7 +280,7 @@ impl<'a> Reader<'a> {
 }
 
 /// The same JSON on one line. Err: it is not JSON.
-pub(crate) fn one_line(s: &str) -> Result<String, Bad> {
+pub fn one_line(s: &str) -> Result<String, Bad> {
     parse::<Raw>(s)?;
     let mut out = String::with_capacity(s.len());
     let (mut text, mut escape) = (false, false);

@@ -1,0 +1,58 @@
+{"id":1,"method":"init","params":{"device":"Push 3","theme":{"accent":[166,52,33,255],"black":[0,0,0,255],"crumb_bg":[20,20,20,255],"crumb_col":[204,204,204,255],"dark_gray":[20,20,20,255],"dir_color":[205,187,228,255],"gray":[116,117,106,255],"off_color":[255,64,50,255],"on_color":[98,255,85,255],"select":[24,83,178,255],"status_bg":[20,62,41,255],"status_col":[124,221,159,255],"white":[255,255,255,255]},"supported_ops":["arc","border","botstrip","breadcrumb","envelope","fader","header","hline","hlist","image","knob","knobarc","knobfull","kvrows","list","meter","meterv","padgrid","rect","statusbar","styledtext","text","touchheader","vline"]}}
+{"id":1,"result":{"doc":{"name":"\u00fc","n":3}}}
+{"method":"handle","params":{"kind":"pad","data":{"note":43,"col":7,"row":0,"channel":2,"velocity":100,"pressed":true}}}
+{"id":4,"error":"no port"}
+{"id":4,"error":"no port"}
+{"id":3,"result":{}}
+{"id":77,"error":"?"}
+no JSON
+
+[1]
+"x"
+{"method":"handle","params":{"kind":"button","data":{"cc":85,"name":"Play","pressed":true}}}
+{"method":"handle","params":{"kind":"encoder","data":{"cc":71,"index":0,"delta":-11,"name":"encoder 1"}}}
+{"method":"handle","params":{"kind":"touch","data":{"note":12,"touched":true}}}
+{"method":"handle","params":{"kind":"expression","data":{"channel":16,"kind":"slide","value":64}}}
+{"method":"handle","params":{"kind":"expression","data":{"channel":1,"kind":"bend","value":-8192}}}
+{"method":"handle","params":{"kind":"external_midi","data":{"raw":"kDxk"}}}
+{"method":"handle","params":{"kind":"external_midi","data":{"raw":"+A=="}}}
+{"method":"handle","params":{"kind":"external_midi","data":{"raw":""}}}
+{"method":"handle","params":{"kind":"tilt","data":{"x":1}}}
+{"id":9,"method":"resize","params":{"w":1}}
+{"method":"new"}
+{"id":100,"method":"draw"}
+{"id":101,"method":"draw"}
+{"id":102,"method":"draw"}
+{"id":103,"method":"draw"}
+{"id":104,"method":"draw"}
+{"id":105,"method":"draw"}
+{"id":106,"method":"draw"}
+{"id":107,"method":"draw"}
+{"id":108,"method":"draw"}
+{"id":109,"method":"draw"}
+{"id":110,"method":"draw"}
+{"id":111,"method":"draw"}
+{"id":112,"method":"draw"}
+{"id":113,"method":"draw"}
+{"id":114,"method":"draw"}
+{"id":115,"method":"draw"}
+{"id":116,"method":"draw"}
+{"id":117,"method":"draw"}
+{"id":118,"method":"draw"}
+{"id":119,"method":"draw"}
+{"id":120,"method":"draw"}
+{"id":121,"method":"draw"}
+{"id":122,"method":"draw"}
+{"id":123,"method":"draw"}
+{"id":124,"method":"draw"}
+{"id":125,"method":"draw"}
+{"id":126,"method":"draw"}
+{"id":127,"method":"draw"}
+{"id":128,"method":"draw"}
+{"id":129,"method":"draw"}
+{"id":130,"method":"draw"}
+{"id":1,"method":"init","params":{"device":"Push 3","theme":{"accent":[166,52,33,255],"black":[0,0,0,255],"crumb_bg":[20,20,20,255],"crumb_col":[204,204,204,255],"dark_gray":[20,20,20,255],"dir_color":[205,187,228,255],"gray":[116,117,106,255],"off_color":[255,64,50,255],"on_color":[98,255,85,255],"select":[24,83,178,255],"status_bg":[20,62,41,255],"status_col":[124,221,159,255],"white":[255,255,255,255]},"supported_ops":["arc","border","botstrip","breadcrumb","envelope","fader","header","hline","hlist","image","knob","knobarc","knobfull","kvrows","list","meter","meterv","padgrid","rect","statusbar","styledtext","text","touchheader","vline"]}}
+{"method":"handle","params":{"kind":"pad","data":{"note":43,"col":7,"row":0,"channel":2,"velocity":0,"pressed":false}}}
+{"method":"handle","params":{"kind":"button","data":{"cc":1,"pressed":false}}}
+{"id":200,"method":"draw"}
+{"id":99,"method":"close"}

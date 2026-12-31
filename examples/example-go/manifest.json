@@ -1,0 +1,14 @@
+{
+  "id": "example-go",
+  "name": "Example (Go)",
+  "version": "1.0.0",
+  "description": "Knobs, pads and a button, with the helper for Go",
+  "author": "push-forward-tethered",
+  "exec_platforms": {
+    "darwin/arm64": "./bin/darwin-arm64/example-go",
+    "darwin/amd64": "./bin/darwin-amd64/example-go",
+    "linux/amd64": "./bin/linux-amd64/example-go",
+    "linux/arm64": "./bin/linux-arm64/example-go",
+    "windows/amd64": "./bin/windows-amd64/example-go.exe"
+  }
+}

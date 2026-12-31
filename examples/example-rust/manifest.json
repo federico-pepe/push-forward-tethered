@@ -1,0 +1,14 @@
+{
+  "id": "example-rust",
+  "name": "Example (Rust)",
+  "version": "1.0.0",
+  "description": "Knobs, pads and a button, with the helper for Rust",
+  "author": "push-forward-tethered",
+  "exec_platforms": {
+    "darwin/arm64": "./bin/darwin-arm64/example-rust",
+    "darwin/amd64": "./bin/darwin-amd64/example-rust",
+    "linux/amd64": "./bin/linux-amd64/example-rust",
+    "linux/arm64": "./bin/linux-arm64/example-rust",
+    "windows/amd64": "./bin/windows-amd64/example-rust.exe"
+  }
+}
