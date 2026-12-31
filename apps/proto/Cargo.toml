@@ -8,4 +8,5 @@ publish = false
 # termination: SIGTERM and SIGHUP too, else the LEDs stay on
 ctrlc = { version = "3", features = ["termination"] }
 push-draw.workspace = true
+push-host = { path = "../../crates/push-host" }
 push-tether = { path = "../../crates/push-tether" }

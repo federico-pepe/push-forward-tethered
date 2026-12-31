@@ -1,0 +1,13 @@
+[package]
+name = "push-host"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flate2 = "1.2"
+process-wrap = { version = "11.1", default-features = false, features = ["std", "process-group", "job-object", "kill-on-drop", "creation-flags"] }
+push-draw.workspace = true
+push-frame = { path = "../push-frame" }
+push-tether = { path = "../push-tether" }
+tar = { version = "0.4.47", default-features = false }

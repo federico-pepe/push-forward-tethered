@@ -2,10 +2,9 @@
 #![forbid(unsafe_code)]
 
 use push_draw::{Canvas, Rgba, text};
-use push_tether::{
-    Act, Event, In, Keeper, Lights, MidiError, MidiUnit, Mode, Model, Out, Role, Screen, Surface,
-    Unit, UsbError,
-};
+use push_host::desk::{Desk, WHITE};
+use push_host::pick::{choose_midi, choose_screen, open_screen, same_push};
+use push_tether::{Event, In, Lights, MidiUnit, Out, Role, Surface, UsbError};
 use std::error::Error;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,8 +14,6 @@ use std::time::{Duration, Instant};
 const FRAME: Duration = Duration::from_nanos(1_000_000_000 / 30);
 const GREEN: u8 = 11;
 const BLUE: u8 = 125;
-const WHITE: u8 = 122; // what Ableton takes for a lit button
-const USER_BUTTON: u8 = 59;
 const FLASH: Duration = Duration::from_secs(4);
 const HELP: &str = "proto list
 proto run [--device ID] [--midi UNIT] [--seconds N] [--user-mode]
@@ -136,63 +133,6 @@ impl Options {
     }
 }
 
-/// Never one at random: that could be the wrong Push.
-fn choose(found: &[String], wanted: Option<&str>) -> Result<String, String> {
-    let all = found.join("\n  ");
-    match (wanted, found) {
-        (_, []) => Err("no Push found. Connected, and in controller mode?".into()),
-        (Some(w), _) if found.iter().any(|f| f == w) => Ok(w.into()),
-        (Some(w), _) => Err(format!("no Push is \"{w}\". There is:\n  {all}")),
-        (None, [one]) => Ok(one.clone()),
-        (None, _) => Err(format!("more than one Push, choose one:\n  {all}")),
-    }
-}
-
-fn choose_screen(wanted: Option<&str>) -> Result<Unit, Box<dyn Error + Send + Sync>> {
-    let units = push_tether::list()?;
-    let ids: Vec<String> = units.iter().map(|u| u.id.clone()).collect();
-    let id = choose(&ids, wanted).map_err(|e| format!("USB (--device): {e}"))?;
-    let unit = units.into_iter().find(|u| u.id == id);
-    Ok(unit.ok_or("the Push is gone")?)
-}
-
-/// The screen says whose the lights are: it must be the one of the same Push.
-fn same_push(screen: Model, controls: Model) -> Result<(), String> {
-    match screen == controls {
-        true => Ok(()),
-        false => Err(format!(
-            "the screen is of a {}, the controls are of a {}: choose both of one Push",
-            screen.name(),
-            controls.name()
-        )),
-    }
-}
-
-fn choose_midi(wanted: Option<&str>) -> Result<MidiUnit, Box<dyn Error + Send + Sync>> {
-    let units = push_tether::units()?;
-    let names: Vec<String> = units.iter().map(|u| u.unit.clone()).collect();
-    let name = choose(&names, wanted).map_err(|e| format!("MIDI (--midi): {e}"))?;
-    let unit = units.into_iter().find(|u| u.unit == name);
-    Ok(unit.ok_or("the Push is gone")?)
-}
-
-fn open_screen(id: &str) -> Result<Option<Screen>, UsbError> {
-    match push_tether::open(id) {
-        Ok(screen) => return Ok(Some(screen)),
-        Err(UsbError::Denied) if cfg!(target_os = "linux") => println!(
-            "No right to open the screen. Put this line into /etc/udev/rules.d/99-push-display.rules:
-SUBSYSTEM==\"usb\", ATTR{{idVendor}}==\"2982\", MODE=\"0666\"
-then: sudo udevadm control --reload-rules && sudo udevadm trigger, and plug the Push in again.
-Going on with MIDI only"
-        ),
-        Err(UsbError::Busy | UsbError::Denied) => {
-            println!("Another program has the screen (is Live open?), going on with MIDI only");
-        }
-        Err(e) => return Err(e),
-    }
-    Ok(None)
-}
-
 fn stopper() -> Result<Arc<AtomicBool>, ctrlc::Error> {
     let stop = Arc::new(AtomicBool::new(false));
     let flag = stop.clone();
@@ -221,107 +161,6 @@ fn run_all(o: &Options) -> Done {
     })
 }
 
-/// What a desk needs of a surface, so that a test can stand in.
-trait Hands {
-    fn ask_for(&mut self, mode: Mode) -> Result<(), MidiError>;
-    fn pad(&mut self, note: u8, colour: u8) -> Result<(), MidiError>;
-    fn button(&mut self, cc: u8, colour: u8) -> Result<(), MidiError>;
-    fn clear(&mut self);
-    fn hand_over(&mut self);
-}
-
-impl Hands for Surface {
-    fn ask_for(&mut self, mode: Mode) -> Result<(), MidiError> {
-        Surface::ask_for(self, mode)
-    }
-    fn pad(&mut self, note: u8, colour: u8) -> Result<(), MidiError> {
-        Surface::pad(self, note, colour)
-    }
-    fn button(&mut self, cc: u8, colour: u8) -> Result<(), MidiError> {
-        Surface::button(self, cc, colour)
-    }
-    fn clear(&mut self) {
-        Surface::clear(self)
-    }
-    fn hand_over(&mut self) {
-        Surface::hand_over(self)
-    }
-}
-
-/// Lights and mode together. Dropped, also in a panic: lights off, then Live Mode back.
-struct Desk<S: Hands> {
-    surface: S,
-    keeper: Keeper,
-    name: String,
-}
-
-impl<S: Hands> Desk<S> {
-    fn act(&mut self, acts: Vec<Act>) {
-        for act in acts {
-            // errors: the Push is gone, the screen notices
-            let _ = match act {
-                Act::Send(mode) => {
-                    let sent = self.surface.ask_for(mode);
-                    say(format_args!("{}: asked for {mode:?} Mode", self.name));
-                    sent
-                }
-                Act::LampOff => self.surface.button(USER_BUTTON, 0),
-                Act::Entered => {
-                    say(format_args!("{}: in User Mode", self.name));
-                    self.surface.clear();
-                    self.rest()
-                }
-                Act::TooOften => {
-                    say(format_args!(
-                        "{}: another program wants Live Mode, waiting",
-                        self.name
-                    ));
-                    Ok(())
-                }
-            };
-        }
-    }
-
-    /// Lights that are on while nothing is pressed.
-    fn rest(&mut self) -> Result<(), MidiError> {
-        for cc in (20..=27).chain(102..=109) {
-            self.surface.button(cc, button_colour(cc, false))?;
-        }
-        Ok(())
-    }
-
-    fn take(&mut self, event: Event) {
-        let _ = match event {
-            Event::Pad { note, pressed, .. } => {
-                self.surface.pad(note, if pressed { GREEN } else { 0 })
-            }
-            Event::Button { cc, pressed } => self.surface.button(cc, button_colour(cc, pressed)),
-            Event::Mode(mode) => {
-                let acts = self.keeper.seen(mode, Instant::now());
-                self.act(acts);
-                Ok(())
-            }
-            _ => Ok(()),
-        };
-    }
-}
-
-impl<S: Hands> Drop for Desk<S> {
-    fn drop(&mut self) {
-        self.surface.clear();
-        let acts = self.keeper.release();
-        if !acts.is_empty() {
-            self.act(acts);
-            self.surface.hand_over();
-            // Live lights again only what changes: it does not know that we were here
-            say(format_args!(
-                "{}: if Live's lights stay dark, press User twice",
-                self.name
-            ));
-        }
-    }
-}
-
 fn run(
     id: String,
     unit: &MidiUnit,
@@ -330,23 +169,24 @@ fn run(
     user_mode: bool,
 ) -> Done {
     // first the screen: it says whose the lights are
-    let mut screen = open_screen(&id)?;
+    let mut screen = open_screen(&id, |line| say(format_args!("{line}")))?;
     let lights = match &screen {
         Some(_) => Lights::Ours,
         None => Lights::NotOurs,
     };
     let (send, events) = mpsc::channel();
-    let mut desk = Desk {
-        surface: Surface::open(unit, lights, move |event| _ = send.send(event))?,
-        keeper: Keeper::new(),
-        name: unit.unit.clone(),
-    };
-    desk.rest()?;
-    if user_mode {
-        let acts = desk.keeper.set_on(true, Instant::now());
-        desk.act(acts);
+    let surface = Surface::open(unit, lights, move |event| _ = send.send(event))?;
+    let has_live = surface.has_live();
+    let line = Arc::new(|line| say(format_args!("{line}")));
+    let mut desk = Desk::new(surface, &unit.unit, line);
+    // on while nothing is pressed
+    for cc in (20..=27).chain(102..=109) {
+        desk.light_button(cc, button_colour(cc, false));
     }
-    if !desk.surface.has_live() {
+    if user_mode {
+        desk.keep_user_mode();
+    }
+    if !has_live {
         say(format_args!(
             "{}: another program holds the Live port. Without --user-mode nothing comes in",
             unit.unit
@@ -368,10 +208,9 @@ fn run(
         for event in events.try_iter() {
             seen += 1;
             view.take(event);
-            desk.take(event);
+            light(&mut desk, event);
         }
-        let acts = desk.keeper.tick(Instant::now());
-        desk.act(acts);
+        desk.tick();
         if let Some(screen) = &mut screen {
             view.rate = f64::from(shown) / start.elapsed().as_secs_f64().max(0.001);
             view.draw();
@@ -497,6 +336,15 @@ fn ports(o: &Options) -> Done {
     Ok(())
 }
 
+fn light(desk: &mut Desk<Surface>, event: Event) {
+    match event {
+        Event::Pad { note, pressed, .. } => desk.light_pad(note, if pressed { GREEN } else { 0 }),
+        Event::Button { cc, pressed } => desk.light_button(cc, button_colour(cc, pressed)),
+        Event::Mode(mode) => desk.take_mode(mode),
+        _ => {}
+    }
+}
+
 /// The 16 at the screen stay blue, so their lights are seen without a press.
 fn button_colour(cc: u8, pressed: bool) -> u8 {
     match cc {
@@ -562,90 +410,6 @@ impl View {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn never_guesses_between_two() {
-        let two = ["serial:A".to_string(), "serial:B".to_string()];
-        let err = choose(&two, None).unwrap_err();
-        assert!(err.contains("serial:A") && err.contains("serial:B"));
-        assert_eq!(choose(&two, Some("serial:B")), Ok("serial:B".into()));
-        assert!(choose(&two, Some("serial:C")).is_err());
-        assert_eq!(choose(&two[..1], None), Ok("serial:A".into()));
-        assert!(choose(&[], None).is_err());
-    }
-
-    struct Tape(mpsc::Sender<String>);
-
-    impl Tape {
-        fn say(&mut self, what: String) -> Result<(), MidiError> {
-            self.0.send(what).map_err(|_| MidiError::NotFound)
-        }
-    }
-
-    impl Hands for Tape {
-        fn ask_for(&mut self, mode: Mode) -> Result<(), MidiError> {
-            self.say(format!("{mode:?} Mode"))
-        }
-        fn pad(&mut self, note: u8, colour: u8) -> Result<(), MidiError> {
-            self.say(format!("pad {note} {colour}"))
-        }
-        fn button(&mut self, cc: u8, colour: u8) -> Result<(), MidiError> {
-            self.say(format!("button {cc} {colour}"))
-        }
-        fn clear(&mut self) {
-            let _ = self.say("clear".into());
-        }
-        fn hand_over(&mut self) {
-            let _ = self.say("hand over".into());
-        }
-    }
-
-    fn desk() -> (Desk<Tape>, mpsc::Receiver<String>) {
-        let (send, said) = mpsc::channel();
-        let desk = Desk {
-            surface: Tape(send),
-            keeper: Keeper::new(),
-            name: "test".into(),
-        };
-        (desk, said)
-    }
-
-    #[test]
-    fn on_the_way_out_lights_go_off_then_live_mode_comes_back() {
-        let (mut d, said) = desk();
-        let acts = d.keeper.set_on(true, Instant::now());
-        d.act(acts);
-        assert_eq!(said.try_iter().collect::<Vec<_>>(), ["User Mode"]);
-        drop(d);
-        let want = ["clear", "button 59 0", "Live Mode", "hand over"];
-        assert_eq!(said.iter().collect::<Vec<_>>(), want);
-    }
-
-    #[test]
-    fn a_panic_gives_live_mode_back_too() {
-        let (mut d, said) = desk();
-        let gone = std::thread::spawn(move || {
-            let acts = d.keeper.set_on(true, Instant::now());
-            d.act(acts);
-            panic!("on purpose");
-        });
-        assert!(gone.join().is_err());
-        assert!(said.iter().any(|s| s == "Live Mode"));
-    }
-
-    #[test]
-    fn without_user_mode_no_mode_is_sent() {
-        let (d, said) = desk();
-        drop(d);
-        assert_eq!(said.iter().collect::<Vec<_>>(), ["clear"]);
-    }
-
-    #[test]
-    fn screen_and_controls_of_two_models_are_refused() {
-        assert!(same_push(Model::Push3, Model::Push3).is_ok());
-        let why = same_push(Model::Push3, Model::Push2).unwrap_err();
-        assert!(why.contains("Push 3") && why.contains("Push 2"));
-    }
 
     #[test]
     fn what_is_on_the_screen_is_ascii_and_bars_stay_in_their_box() {

@@ -19,9 +19,26 @@ The checks: [plan of phase 2](../plans/2026-12-29-phase-2-hardware.md), task 7. 
 | 13 | Ctrl-C during `flash --out N`: the pads are dark | macOS: ok (2026-12-29) |
 | 14 | `run --user-mode` with the output in a pipe to `tee`, then Ctrl-C: Live Mode is back | macOS, Push 3: ok (2026-12-29). After it, the pads light over the Live port again |
 
+## Add-ons (phase 4)
+
+The checks: [plan of phase 4](../plans/2026-12-30-phase-4-host.md), task 7.
+
+| Check | Result |
+|---|---|
+| `hello-py`, `hello-js`, `gridseq`, `bcaseq`, `knobs-js`, `arrangement`: picture, controls, dark after Ctrl-C | macOS, Push 3: ok (2026-12-30). `arrangement` reacts late to a press, the old app too |
+| `gridseq`, `knobs-js` | macOS, Push 2: ok (2026-12-31) |
+| `gridseq` plays a synth, Ctrl-C while it plays | macOS, Push 3: ok (2026-12-30). The note stops |
+| `bcaseq` follows a clock from outside | macOS, Push 3: ok (2026-12-30) |
+| End the process of an add-on while it plays | macOS, Push 3: ok (2026-12-30). The reason is on the screen |
+| `--user-mode`, with Live open first | macOS, Push 3 (2026-12-30): Live keeps the screen. Its lights stay dark until you select another MIDI track in Live |
+| `run gridseq --user-mode`, then start Live | macOS, Push 3: ok (2026-12-30). Live does not light the pads for the notes of the add-on |
+| First start: the old folder does not change | macOS: ok (2026-12-30). 426 files with the same hash |
+| Linux and Windows with a Push | Not tried yet. Phase 8 |
+
 ## Known limits
 
-- Windows: if you close the console window, the lights and User Mode stay on. Windows ends the program before it can clean up. Use Ctrl-C.
+- Without `--user-mode`, Live and an add-on share the Push. Live lights the pads for notes that arrive on its track, and a press of Play goes to both (seen with `gridseq` and `bcaseq` on 2026-12-30). Use `--user-mode`. We did not try `bcaseq` with it yet.
+- Windows: if you close the console window, the lights and User Mode stay on, and notes of an add-on can sound on. Windows ends the program before it can clean up. Use Ctrl-C.
 - Windows: `ports` needs ports with our names, because Windows cannot make them for us.
   - loopMIDI: two ports, `PushForward Tethered` and `PushForward Tethered In`.
   - Windows MIDI Services: two pairs, `PushForward Tethered (A)` with `(B)`, and `PushForward Tethered In (A)` with `(B)`. We use the ends `(A)`, other programs use the ends `(B)`. Do not give our two names to the two ends of one pair: then we hear our own notes.

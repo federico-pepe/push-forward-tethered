@@ -23,7 +23,8 @@ impl std::error::Error for Bad {}
 /// Arrays and objects in each other. More is no add-on, and would fill the stack.
 const DEPTH: u32 = 200;
 
-pub(crate) struct Reader<'a> {
+/// Reads one value after the other.
+pub struct Reader<'a> {
     s: &'a str,
     at: usize,
     depth: u32,
@@ -48,8 +49,19 @@ pub(crate) fn parse<T: Wire>(s: &str) -> Result<T, Bad> {
     Ok(v)
 }
 
+/// `s` is one object. `each` gets every name and must read its value, with one of the methods or `skip`.
+pub fn object(s: &str, each: impl FnMut(&mut Reader, &str) -> Result<(), Bad>) -> Result<(), Bad> {
+    let mut r = Reader { s, at: 0, depth: 0 };
+    r.object(each)?;
+    r.space();
+    if r.at < s.len() {
+        return r.bad("more after the end");
+    }
+    Ok(())
+}
+
 /// Same name, in any case. As Go: two letters outside ASCII count as `s` and `k`.
-pub(crate) fn same(a: &str, b: &str) -> bool {
+pub fn same(a: &str, b: &str) -> bool {
     let fold = |c: char| match c {
         '\u{17f}' => 's',
         '\u{212a}' => 'k',
@@ -162,6 +174,13 @@ impl<'a> Reader<'a> {
             _ => drop(self.number()?),
         }
         Ok(&self.s[from..self.at])
+    }
+
+    /// `true` or `false`. `null` is false.
+    pub fn yes(&mut self) -> Result<bool, Bad> {
+        let mut yes = false;
+        yes.read(self)?;
+        Ok(yes)
     }
 
     fn digits(&mut self) -> Result<(), Bad> {

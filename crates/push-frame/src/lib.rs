@@ -4,7 +4,7 @@
 
 mod event;
 pub mod frame;
-mod json;
+pub mod json;
 mod render;
 pub mod scenes;
 pub mod wire;
