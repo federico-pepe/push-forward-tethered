@@ -1,6 +1,6 @@
 name: build
 
-# By hand only: a private repo pays for each minute.
+# By hand only.
 on:
   workflow_dispatch:
     inputs:

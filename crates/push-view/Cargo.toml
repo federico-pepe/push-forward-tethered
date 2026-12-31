@@ -1,0 +1,10 @@
+[package]
+name = "push-view"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+gif = "0.14.2"
+png = "0.18"
+push-draw.workspace = true

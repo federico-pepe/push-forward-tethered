@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["examples/example-rust", "crates/push-addon", "crates/push-frame", "crates/push-host", "crates/push-modules", "crates/push-tether", "apps/cli", "apps/proto", "apps/screensim"]
+members = ["examples/example-rust", "crates/push-addon", "crates/push-catalog", "crates/push-frame", "crates/push-host", "crates/push-modules", "crates/push-tether", "crates/push-view", "apps/cli", "apps/proto", "apps/screensim"]
 
 [workspace.dependencies]
 push-draw = { git = "https://github.com/keremimo/push-forward", rev = "b52ff6ba3e615205b12c10ab2c4eedefeb119ee8" }

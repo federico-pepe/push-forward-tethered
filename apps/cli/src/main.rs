@@ -1,15 +1,19 @@
 //! push-forward-tethered: add-ons on a Push, from the terminal.
 #![forbid(unsafe_code)]
 
+mod catalog;
+
+use push_draw::Canvas;
 use push_host::desk::Say;
 use push_host::folder::{Brought, Folder};
 use push_host::host::BuiltIn;
 use push_host::install::{Addon, install, installed, uninstall};
 use push_host::manifest::Manifest;
 use push_host::session::{self, Options, Way};
+use push_view::{Mirror, Recorder};
 use std::error::Error;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
@@ -21,13 +25,23 @@ const HELP: &str = "push-forward-tethered run [ADD-ON]
         [--midi-out NAME | --external-out]
         [--midi-in NAME | --external-in]
             a port of this name, or the MIDI sockets of Push 3
+        [--mirror [PORT]]                the screen in a browser on this computer
+        [--record FILE]                  .gif, or .mp4 and .mov with ffmpeg
 push-forward-tethered add-ons            what there is to run
+push-forward-tethered catalog            add-ons that you can get
+push-forward-tethered install ADD-ON     from the catalog
 push-forward-tethered install PATH [--replace]
             a folder, a .tar.gz or a .tgz
+push-forward-tethered update [ADD-ON]    without a name: only shows what is newer
 push-forward-tethered uninstall ADD-ON
 push-forward-tethered devices            each connected Push
-push-forward-tethered version
-All: [--folder PATH]    another settings folder. Nothing is copied into it";
+push-forward-tethered version [--check]  is there a newer app?
+All: [--folder PATH]    another settings folder. Nothing is copied into it
+catalog, install, update: [--catalog ADDRESS]    another catalog";
+
+/// Usual port of the mirror.
+const MIRROR: u16 = 7790;
+const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 type Done = Result<(), Box<dyn Error + Send + Sync>>;
 
@@ -35,7 +49,9 @@ type Done = Result<(), Box<dyn Error + Send + Sync>>;
 enum Command {
     Run,
     Addons,
+    Catalog,
     Install,
+    Update,
     Uninstall,
     Devices,
     Version,
@@ -54,14 +70,20 @@ struct Line {
     midi_in: Way,
     user_mode: bool,
     replace: bool,
+    catalog: Option<String>,
+    check: bool,
+    mirror: Option<u16>,
+    record: Option<PathBuf>,
 }
 
 impl Line {
     fn read(words: &[String]) -> Result<Line, String> {
-        let mut words = words.iter();
+        let mut words = words.iter().peekable();
         let command = match words.next().map(String::as_str) {
             Some("run") => Command::Run,
             Some("add-ons") => Command::Addons,
+            Some("catalog") => Command::Catalog,
+            Some("update") => Command::Update,
             Some("install") => Command::Install,
             Some("uninstall") => Command::Uninstall,
             Some("devices") => Command::Devices,
@@ -79,7 +101,15 @@ impl Line {
             midi_in: Way::Port(None),
             user_mode: false,
             replace: false,
+            catalog: None,
+            check: false,
+            mirror: None,
+            record: None,
         };
+        let shops = matches!(
+            l.command,
+            Command::Catalog | Command::Install | Command::Update | Command::Version
+        );
         let runs = l.command == Command::Run;
         while let Some(word) = words.next() {
             let mut value = || {
@@ -89,7 +119,15 @@ impl Line {
             match word.as_str() {
                 "--folder" => l.folder = Some(value()?.into()),
                 "--replace" if l.command == Command::Install => l.replace = true,
+                "--catalog" if shops => l.catalog = Some(value()?),
+                "--check" if l.command == Command::Version => l.check = true,
                 "--user-mode" if runs => l.user_mode = true,
+                "--mirror" if runs => {
+                    let port = words.next_if(|w| w.bytes().all(|c| c.is_ascii_digit()));
+                    let port = port.map_or(Ok(MIRROR), |p| p.parse());
+                    l.mirror = Some(port.map_err(|_| "a port is 0 to 65535")?);
+                }
+                "--record" if runs => l.record = Some(value()?.into()),
                 "--device" if runs => l.device = Some(value()?),
                 "--midi" if runs => l.midi = Some(value()?),
                 "--midi-out" if runs => l.midi_out = Way::Port(Some(value()?)),
@@ -111,7 +149,7 @@ impl Line {
 fn takes_one(command: &Command) -> bool {
     matches!(
         command,
-        Command::Run | Command::Install | Command::Uninstall
+        Command::Run | Command::Install | Command::Update | Command::Uninstall
     )
 }
 
@@ -164,10 +202,20 @@ fn main() {
 fn act(l: Line) -> Done {
     match l.command {
         Command::Help => show(HELP),
-        Command::Version => show(&format!(
-            "push-forward-tethered {}",
-            env!("CARGO_PKG_VERSION")
-        )),
+        Command::Version => {
+            show(&format!("push-forward-tethered {VERSION}"));
+            if l.check {
+                catalog::newer_app(&open(&l)?, l.catalog.as_deref())?;
+            }
+        }
+        Command::Catalog => catalog::list(&open(&l)?, l.catalog.as_deref())?,
+        Command::Update => {
+            catalog::update(&open(&l)?, l.catalog.as_deref(), l.what.as_deref())?;
+        }
+        Command::Install if !is_path(l.what.as_deref().unwrap_or_default()) => {
+            let id = l.what.clone().unwrap_or_default();
+            catalog::install(&open(&l)?, l.catalog.as_deref(), &id, l.replace)?;
+        }
         Command::Devices => devices()?,
         Command::Addons => show(&table(&open(&l)?)),
         Command::Install => {
@@ -194,6 +242,16 @@ fn act(l: Line) -> Done {
         Command::Run => run(l)?,
     }
     Ok(())
+}
+
+/// Else it is the id of an add-on in the catalog.
+fn is_path(what: &str) -> bool {
+    let low = what.to_lowercase();
+    what.contains(['/', '\\'])
+        || low.ends_with(".tar.gz")
+        || low.ends_with(".tgz")
+        || matches!(what, "." | "..")
+        || Path::new(what).is_dir()
 }
 
 fn left_out(all: &[String]) {
@@ -232,7 +290,7 @@ fn table(folder: &Folder) -> String {
         out += &format!("  {:wide$}  {}: {}\n", m.id, m.name, m.description);
     }
     out += match good.is_empty() {
-        true => "No add-on is installed. push-forward-tethered install PATH\n",
+        true => "No add-on is installed. push-forward-tethered catalog shows what there is\n",
         false => "Installed:\n",
     };
     for Addon { manifest: m, .. } in good {
@@ -294,7 +352,47 @@ fn run(l: Line) -> Done {
         midi_in: l.midi_in,
     };
     let (say, printed) = printer()?;
-    let done = session::run(folder, built_in()?, &options, &stop, say.clone());
+    let mut mirror = l.mirror.and_then(|port| match Mirror::open(port) {
+        Ok(m) => {
+            say(format!("The screen is at http://{}", m.address()));
+            Some(m)
+        }
+        Err(why) => {
+            say(format!("no mirror: {why}"));
+            None
+        }
+    });
+    let ended = Arc::new(AtomicBool::new(false));
+    let (tell, at_once) = (say.clone(), ended.clone());
+    let tell = move |line| {
+        at_once.store(true, Ordering::Relaxed);
+        tell(line);
+    };
+    let recorder = l.record.map(|file| Recorder::open(&file, tell));
+    let mut recorder = recorder.transpose()?;
+    let mut show = |c: &Canvas| {
+        if let Some(m) = &mut mirror {
+            m.show(c);
+        }
+        if let Some(r) = &mut recorder {
+            r.show(c);
+        }
+    };
+    let done = session::run(folder, built_in()?, &options, &stop, say.clone(), &mut show);
+    match recorder.map(Recorder::close) {
+        Some(Ok(r)) => {
+            let time = r.time.as_secs_f64();
+            say(format!("{}: {time:.1} seconds", r.file.display()));
+            if r.left_out > 0 {
+                say(format!(
+                    "{} pictures are missing in it: this computer was too slow",
+                    r.left_out
+                ));
+            }
+        }
+        Some(Err(why)) if !ended.load(Ordering::Relaxed) => say(why),
+        _ => {}
+    }
     say(END.into());
     // a terminal that is held (Ctrl-S) must not hold us
     let _ = printed.recv_timeout(Duration::from_secs(1));
@@ -336,6 +434,8 @@ fn plain(line: &str) -> String {
     let safe = |c: char| match c {
         '\t' => ' ',
         c if c.is_control() => '?',
+        // turns the direction of the text around
+        '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' => '?',
         c => c,
     };
     line.chars().map(safe).collect()
@@ -367,6 +467,11 @@ mod tests {
         assert_eq!(l.midi_in, Way::Port(Some("X".into())));
         let l = read("install a.tgz --replace --folder F").unwrap();
         assert!(l.replace && l.folder == Some("F".into()));
+        let l = read("run --mirror a --record b.gif").unwrap();
+        assert_eq!((l.mirror, l.what.as_deref()), (Some(MIRROR), Some("a")));
+        assert_eq!(l.record, Some("b.gif".into()));
+        let l = read("run a --mirror 8000 --user-mode").unwrap();
+        assert!(l.mirror == Some(8000) && l.user_mode);
         assert_eq!(read("").unwrap().command, Command::Help);
         assert_eq!(read("run").unwrap().what, None);
         for wrong in [
@@ -379,6 +484,12 @@ mod tests {
             "run --replace",
             "add-ons --user-mode",
             "add-ons x",
+            "add-ons --catalog x",
+            "catalog x",
+            "run a --check",
+            "run a --mirror 70000",
+            "run a --record",
+            "catalog --mirror",
             "run --what",
         ] {
             assert!(read(wrong).is_err(), "{wrong}");
@@ -396,7 +507,7 @@ mod tests {
             std::fs::write(dir.join("manifest.json"), text).unwrap();
         };
         let list = choose(&folder, None).unwrap_err();
-        assert!(list.contains("install PATH"));
+        assert!(list.contains("No add-on is installed"));
         for m in push_modules::ALL {
             assert!(list.contains(&format!("  {}", m.id)), "{list}");
             assert_eq!(choose(&folder, Some(m.id)), Ok(m.id.into()));

@@ -55,6 +55,18 @@ The checks: [plan of phase 6](../plans/2026-12-31-phase-6-modules.md), task 8.
 | `monitor`, `seq`, `padpointer` on a Push 2 | Not tried yet |
 | Linux and Windows with a Push | Not tried yet. Phase 8 |
 
+## Catalog, mirror and recording (phase 7)
+
+The checks: [plan of phase 7](../plans/2026-12-31-phase-7-catalog-tools.md), task 6.
+
+| Check | Result |
+|---|---|
+| `catalog`, `install knobs-js`, `run knobs-js` | macOS, Push 3: ok (2026-12-31) |
+| `run ui-demo --mirror`: the browser shows the same as the Push, at once | macOS, Push 3: ok (2026-12-31) |
+| Close the browser and open it again | macOS, Push 3: ok (2026-12-31). Nothing changes on the Push |
+| `run seq --record` with `.mp4` and `.gif` | macOS, Push 3: ok (2026-12-31). Both play at the right speed |
+| Linux and Windows with a Push | Not tried yet. Phase 8 |
+
 ## Known limits
 
 - Without `--user-mode`, Live and an add-on share the Push. Live lights the pads for notes that arrive on its track, and a press of Play goes to both (seen with `gridseq` and `bcaseq` on 2026-12-30). Use `--user-mode`. We did not try `bcaseq` with it yet.

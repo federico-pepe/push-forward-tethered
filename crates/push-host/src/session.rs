@@ -35,12 +35,14 @@ pub struct Options {
 }
 
 /// Until `stop`, or until the Push is gone. An add-on that ends does not end this.
+/// `show` gets each picture, also while Live has the screen. It must not wait.
 pub fn run(
     folder: Folder,
     built_in: Vec<BuiltIn>,
     options: &Options,
     stop: &AtomicBool,
     say: Say,
+    show: &mut dyn FnMut(&Canvas),
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     let unit = choose_screen(options.device.as_deref())?;
     let controls = choose_midi(options.midi.as_deref())?;
@@ -80,7 +82,7 @@ pub fn run(
         say(format!("{addon} does not start: {why}"));
     }
     say(format!("{}: running, Ctrl-C ends it", controls.unit));
-    let done = turn(&mut host, &mut screen, &unit.id, stop, &say);
+    let done = turn(&mut host, &mut screen, &unit.id, stop, &say, show);
     host.stop();
     done
 }
@@ -91,6 +93,7 @@ fn turn(
     id: &str,
     stop: &AtomicBool,
     say: &Say,
+    show: &mut dyn FnMut(&Canvas),
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
     let mut canvas = Canvas::new(960, 160);
     let mut failed = 0;
@@ -98,6 +101,7 @@ fn turn(
     let mut looked = next;
     while !stop.load(Ordering::Relaxed) {
         host.draw(&mut canvas);
+        show(&canvas);
         if let Some(screen) = screen {
             match screen.show(&canvas) {
                 Ok(()) => failed = 0,

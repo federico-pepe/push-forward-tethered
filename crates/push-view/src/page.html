@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><title>Push</title>
+<style>html,body{margin:0;height:100%;background:#111}
+canvas{display:block;width:100%;max-width:1920px;image-rendering:pixelated}
+p{color:#999;font:14px sans-serif;margin:12px}</style>
+<canvas id=c width=960 height=160></canvas><p id=p></p>
+<script>
+const screen=document.getElementById('c').getContext('2d'),line=document.getElementById('p');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let since=0;
+// one picture after the other: a stream was one picture late in Chrome
+(async()=>{for(;;){try{
+ const r=await fetch('/frame?since='+since,{cache:'no-store'});
+ line.textContent='';
+ if(r.status===200){since=r.headers.get('x-picture');
+  screen.drawImage(await createImageBitmap(await r.blob()),0,0);}
+ else if(r.status!==204)await wait(500);
+}catch(e){line.textContent='The app does not answer. The picture comes back when it runs again.';
+ await wait(500);}}})();
+</script>

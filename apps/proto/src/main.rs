@@ -21,7 +21,9 @@ proto run [--device ID] [--midi UNIT] [--seconds N] [--user-mode]
 proto flash --device ID    its screen
 proto flash --out N        the pads behind MIDI output N of the list
 proto ports [--external] [--seconds N]
-    our MIDI ports for other programs, or the MIDI sockets of a Push 3";
+    our MIDI ports for other programs, or the MIDI sockets of a Push 3
+proto listen [--midi UNIT] [--seconds N]
+    each MIDI message of each Push. Sends nothing";
 
 /// For all that runs while lights are on. println! panics when nobody reads any more (Ctrl-C ends
 /// `| tee` too), and a second panic on the way out would leave the Push in User Mode.
@@ -39,6 +41,7 @@ fn main() {
         (Some("run"), Ok(o)) => run_all(&o),
         (Some("flash"), Ok(o)) => flash(&o),
         (Some("ports"), Ok(o)) => ports(&o),
+        (Some("listen"), Ok(o)) => listen(&o),
         (_, Err(why)) => Err(why.into()),
         _ => Err(HELP.into()),
     };
@@ -336,6 +339,53 @@ fn ports(o: &Options) -> Done {
     Ok(())
 }
 
+/// Opens no output, so it cannot disturb what the Push does.
+fn listen(o: &Options) -> Done {
+    let wanted = |u: &MidiUnit| o.midis.is_empty() || o.midis.contains(&u.unit);
+    let (send, heard) = mpsc::channel();
+    let start = Instant::now();
+    let mut open = Vec::new();
+    for unit in push_tether::units()?.iter().filter(|u| wanted(u)) {
+        for pair in &unit.cables {
+            let send = send.clone();
+            let name = format!("in {} {:?}", pair.input.port, pair.input.name);
+            let tag = name.clone();
+            let hear = move |bytes: &[u8]| {
+                if !is_sign_of_life(bytes) {
+                    // printing can block: not on the thread of the MIDI system
+                    let _ = send.send((start.elapsed(), tag.clone(), bytes.to_vec()));
+                }
+            };
+            match In::listen(pair, hear) {
+                Ok(input) => {
+                    say(format_args!("listening: {name}"));
+                    open.push(input);
+                }
+                // on Windows, another program can hold it
+                Err(why) => say(format_args!("{name}: {why}")),
+            }
+        }
+    }
+    if open.is_empty() {
+        return Err("no MIDI input of a Push is open, see proto list".into());
+    }
+    let stop = stopper()?;
+    while !stop.load(Ordering::Relaxed) && o.seconds.is_none_or(|s| start.elapsed().as_secs() < s) {
+        if let Ok((at, name, bytes)) = heard.recv_timeout(Duration::from_millis(100)) {
+            say(format_args!(
+                "{:9.3}  {name}  {bytes:02X?}",
+                at.as_secs_f64()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Active Sensing: comes several times a second and says nothing.
+fn is_sign_of_life(bytes: &[u8]) -> bool {
+    bytes.first().is_none_or(|b| *b == 0xFE)
+}
+
 fn light(desk: &mut Desk<Surface>, event: Event) {
     match event {
         Event::Pad { note, pressed, .. } => desk.light_pad(note, if pressed { GREEN } else { 0 }),
@@ -410,6 +460,12 @@ impl View {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listen_leaves_out_only_active_sensing() {
+        assert!(is_sign_of_life(&[0xFE]) && is_sign_of_life(&[]));
+        assert!(!is_sign_of_life(&[0xF8]) && !is_sign_of_life(&[0xA0, 60, 100]));
+    }
 
     #[test]
     fn what_is_on_the_screen_is_ascii_and_bars_stay_in_their_box() {

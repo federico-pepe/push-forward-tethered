@@ -79,7 +79,18 @@ pub fn install(
     replace: bool,
     reserved: &[&str],
 ) -> Result<Installed, String> {
-    install_within(folder, from, replace, reserved, LIMITS)
+    install_within(folder, from, replace, reserved, None, LIMITS)
+}
+
+/// From the catalog: it must be the add-on `wanted`, not another one.
+pub fn install_wanted(
+    folder: &Folder,
+    from: &Path,
+    replace: bool,
+    reserved: &[&str],
+    wanted: &str,
+) -> Result<Installed, String> {
+    install_within(folder, from, replace, reserved, Some(wanted), LIMITS)
 }
 
 fn install_within(
@@ -87,6 +98,7 @@ fn install_within(
     from: &Path,
     replace: bool,
     reserved: &[&str],
+    wanted: Option<&str>,
     limits: Limits,
 ) -> Result<Installed, String> {
     let addons = folder.addons();
@@ -117,6 +129,12 @@ fn install_within(
     let manifest = Manifest::read(&new)?;
     if is_reserved(&manifest.id, reserved) {
         return Err(taken(&manifest.id));
+    }
+    if let Some(wanted) = wanted.filter(|w| *w != manifest.id) {
+        return Err(format!(
+            "the file for {wanted:?} has the add-on {:?} in it",
+            manifest.id
+        ));
     }
     let to = addons.join(&manifest.id);
     let mut old = None;
@@ -431,6 +449,18 @@ mod tests {
     }
 
     #[test]
+    fn another_id_than_wanted_is_refused() {
+        let t = Temp::new();
+        let folder = Folder::at(t.0.join("f"));
+        addon(&t.0.join("src"), "b", "1");
+        let why = install_wanted(&folder, &t.0.join("src"), true, &[], "a").unwrap_err();
+        assert!(why.contains("\"a\"") && why.contains("\"b\""), "{why}");
+        assert!(clean(&folder) && ids(&folder).is_empty());
+        install_wanted(&folder, &t.0.join("src"), false, &[], "b").unwrap();
+        assert_eq!(ids(&folder), ["b"]);
+    }
+
+    #[test]
     fn a_folder_with_all_addons_in_it_is_refused() {
         let t = Temp::new();
         let folder = Folder::at(t.0.join("f"));
@@ -530,7 +560,7 @@ mod tests {
         archive(&path, &all);
         let within = |bytes, files| {
             let limits = Limits { bytes, files };
-            install_within(&folder, &path, true, &[], limits)
+            install_within(&folder, &path, true, &[], None, limits)
         };
         assert!(within(4000, 10).is_err());
         assert!(within(1 << 20, 1).is_err());

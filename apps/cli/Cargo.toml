@@ -8,10 +8,14 @@ publish = false
 # termination: SIGTERM and SIGHUP too, else the lights stay on.
 # On Windows a closed window still ends us at once
 ctrlc = { version = "3", features = ["termination"] }
+push-catalog = { path = "../../crates/push-catalog" }
+push-draw.workspace = true
 push-host = { path = "../../crates/push-host" }
 push-modules = { path = "../../crates/push-modules" }
 push-tether = { path = "../../crates/push-tether" }
+push-view = { path = "../../crates/push-view" }
 
 [dev-dependencies]
-push-draw.workspace = true
+flate2 = "1.2"
 push-frame = { path = "../../crates/push-frame" }
+tar = { version = "0.4.47", default-features = false }
