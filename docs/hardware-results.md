@@ -25,7 +25,15 @@ The checks: [plan of phase 4](../plans/2026-12-30-phase-4-host.md), task 7.
 
 | Check | Result |
 |---|---|
+| `hello-py`, `hello-js`, `gridseq`, `bcaseq`, `knobs-js`, `arrangement`: picture, controls, dark after Ctrl-C | macOS, Push 3: ok (2026-12-30). `arrangement` reacts late to a press, the old app too |
+| `gridseq`, `knobs-js` | macOS, Push 2: ok (2026-12-31) |
+| `gridseq` plays a synth, Ctrl-C while it plays | macOS, Push 3: ok (2026-12-30). The note stops |
+| `bcaseq` follows a clock from outside | macOS, Push 3: ok (2026-12-30) |
+| End the process of an add-on while it plays | macOS, Push 3: ok (2026-12-30). The reason is on the screen |
+| `--user-mode`, with Live open first | macOS, Push 3 (2026-12-30): Live keeps the screen. Its lights stay dark until you select another MIDI track in Live |
 | `run gridseq --user-mode`, then start Live | macOS, Push 3: ok (2026-12-30). Live does not light the pads for the notes of the add-on |
+| First start: the old folder does not change | macOS: ok (2026-12-30). 426 files with the same hash |
+| Linux and Windows with a Push | Not tried yet. Phase 8 |
 
 ## Known limits
 
