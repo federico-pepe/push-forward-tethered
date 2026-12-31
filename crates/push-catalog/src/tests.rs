@@ -129,6 +129,8 @@ fn reads_our_catalog() {
     let ours = Catalog::read(include_str!("../../../catalog/catalog.json")).unwrap();
     assert!(ours.left_out.is_empty(), "{:?}", ours.left_out);
     assert_eq!(ours.find("bcaseq").unwrap().asset, "bcaseq.tar.gz");
+    assert_eq!(ours.find("bcaseq").unwrap().needs, "");
+    assert_eq!(ours.find("knobs-js").unwrap().needs, "Node.js");
 }
 
 #[test]

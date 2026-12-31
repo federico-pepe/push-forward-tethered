@@ -580,7 +580,7 @@ fn github(r: &mut Room) -> Arc<Mutex<Vec<String>>> {
     add("/one.tgz", tar.into_inner().unwrap().finish().unwrap());
     add(
         "/catalog.json",
-        br#"{"catalog_version":1,"entries":[{"id":"one","name":"One\n two","github_repo":"x/one","asset_name":"one.tgz"},
+        br#"{"catalog_version":1,"entries":[{"id":"one","name":"One\n two","needs":"Node.js","github_repo":"x/one","asset_name":"one.tgz"},
         {"id":"seq","name":"S","github_repo":"x/seq","asset_name":"s.tgz"}]}"#
             .to_vec(),
     );
@@ -656,7 +656,7 @@ fn from_the_catalog() {
     let shelf = r.c().shop().unwrap();
     assert_eq!(shelf.addons.len(), 1, "seq is ours");
     let one = &shelf.addons[0];
-    assert!(one.newer && one.name == "One two");
+    assert!(one.newer && one.name == "One two" && one.needs == "Node.js");
     let get = |replace| r.c().install(Source::Catalog("one".into()), replace);
     assert_eq!(get(false).unwrap(), Outcome::There { id: "one".into() });
     let Outcome::Installed { version, notes, .. } = get(true).unwrap() else {

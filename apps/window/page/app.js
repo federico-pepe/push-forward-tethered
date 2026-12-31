@@ -403,6 +403,7 @@ function shelfCard(a) {
     el("h3", null, a.name),
     el("p", { className: "dim" }, [a.author && `by ${a.author}`, a.version ? version(a.version) : "no version", a.installed !== null && `you have ${version(a.installed)}`].filter(Boolean).join(", ")),
     el("p", null, a.description),
+    a.needs && el("p", null, `Needs ${a.needs}`),
     el("div", { className: "row" },
       page && el("button", { onclick: () => act(() => app.openPage(a.homepage)) }, "Page"),
       button));

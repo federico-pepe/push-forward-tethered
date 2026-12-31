@@ -45,6 +45,8 @@ pub struct ShelfAddon {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// What the user must install first. Mostly empty.
+    pub needs: String,
     pub author: String,
     pub homepage: String,
     pub version: Option<String>,
@@ -139,6 +141,7 @@ impl Center {
                 id: e.id.clone(),
                 name: plain(&e.name),
                 description: plain(&e.description),
+                needs: plain(&e.needs),
                 author: plain(&e.author),
                 homepage: plain(&e.homepage),
                 newer: both.is_some_and(|(there, have)| is_update(there, have)),

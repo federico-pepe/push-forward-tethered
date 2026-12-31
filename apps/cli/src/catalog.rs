@@ -83,7 +83,11 @@ pub fn list(folder: &Folder, address: Option<&str>) -> Done {
         };
         let name = one_line(&e.name);
         show(&format!("{:wide$}  {name} {version}{note}", e.id));
-        for line in [one_line(&e.description), one_line(&e.homepage)] {
+        let needs = match one_line(&e.needs) {
+            needs if needs.is_empty() => needs,
+            needs => format!("Needs {needs}"),
+        };
+        for line in [one_line(&e.description), needs, one_line(&e.homepage)] {
             if !line.is_empty() {
                 show(&format!("{:wide$}  {line}", ""));
             }

@@ -46,7 +46,7 @@ Windows cannot make MIDI ports for an app. The app works without them, but other
 
 ## Add-ons
 
-**Catalog** shows the add-ons that you can get. You can also install a folder or a `.tar.gz` file from your computer. If an add-on runs, stop it before you update or uninstall it.
+**Catalog** shows the add-ons that you can get. If one needs another program, for example Node.js, the catalog says so. You can also install a folder or a `.tar.gz` file from your computer. If an add-on runs, stop it before you update or uninstall it.
 
 The app deletes no add-on. The old version goes into the folder `old-add-ons`. An add-on is a program with the same rights as you: install only those of authors that you trust.
 

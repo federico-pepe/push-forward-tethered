@@ -216,8 +216,8 @@ First, because Linux is the open risk.
 | Quit with Cmd-Q, then once with the red button | The Push goes dark each time |
 | Push 2 and Push 3 together | Two cards, each with its own add-on and its own MIDI port |
 
-- [ ] **Step 5:** With the owner's word: commit, push, and **the GitHub build for Linux, Windows and macOS**, for phases 6, 7 and 8 (decided on 2026-12-31). Repair what it finds.
-- [ ] **Step 6: On Windows and Linux Mint, with a Push 3.** From the build: the app connects, `hello-py`, `hello-js` and `gridseq` run with sound, no console window opens, the lights go off at the end. With `gridseq`, a synth hears the notes.
+- [x] **Step 5:** With the owner's word: commit, push, and **the GitHub build for Linux, Windows and macOS**, for phases 6, 7 and 8 (decided on 2026-12-31). Repair what it finds.
+- [x] **Step 6: On Windows and Linux Mint, with a Push 3.** From the build: the app connects, `hello-py`, `hello-js` and `gridseq` run with sound, no console window opens, the lights go off at the end. With `gridseq`, a synth hears the notes.
 - [ ] **Step 7:** Pull request, and merge after the owner's word.
 
 **Done when:** the owner uses a Push 3 and a Push 2 with the app on a Mac, and a Push 3 on Windows and Linux, and the GitHub build passes on all systems.

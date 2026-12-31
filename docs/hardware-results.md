@@ -87,3 +87,5 @@ One Push, `ui-demo` with a picture that does not move, 15 seconds:
 | The three processes of WebKit | 0 % | 72 MB |
 
 Not measured: a picture that moves all the time, and the program for the terminal beside it.
+
+Windows (virtual machine) and Linux Mint with a Push 3, from GitHub build 52988682375 (2026-12-31): the app worked as expected on both. `knobs-js` did not start on either. The app said that it needs Node.js, and that Node.js is not on this computer.
