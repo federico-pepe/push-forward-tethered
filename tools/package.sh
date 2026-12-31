@@ -38,6 +38,8 @@ want=$(sed -n "s/  $tool\$//p" tools/tauri-cli.sha256)
 rm -f "$box"/cargo-tauri "$box"/cargo-tauri.exe
 case $tool in
     *.tgz) tar -xzf "$box/$tool" -C "$box" ;;
+    # Git Bash has no unzip, and its own tar reads no zip. The one of Windows does
+    *msvc.zip) "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$box/$tool")" -C "$(cygpath -w "$box")" ;;
     *) unzip -q -o "$box/$tool" -d "$box" ;;
 esac
 
