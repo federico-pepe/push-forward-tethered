@@ -17,7 +17,7 @@ An add-on is a folder with a `manifest.json` and a program. The app starts the p
 | Go | 1.22 or newer | The module in [helpers/go](../helpers/go). The user needs no Go |
 | Rust | 1.92 or newer | The crate [push-addon](../crates/push-addon). The user needs no Rust |
 
-This repo is private for now. So Go and Rust find their helper only in a clone of it. In your copy of the example, change this:
+The helpers for Go and Rust are not published as packages yet. So Go and Rust find their helper only in a clone of it. In your copy of the example, change this:
 
 - Go: in `go.mod`, the path after `=>` to the folder `helpers/go` of your clone.
 - Rust: in `Cargo.toml`, the `path` to the folder `crates/push-addon` of your clone. Then add a line `[workspace]` at the end of the file, so that your add-on does not belong to the workspace of this repo.

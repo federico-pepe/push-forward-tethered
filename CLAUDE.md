@@ -13,7 +13,7 @@ Shared facts for all Push repos:
 - Remote: `git@github.com-federico-pepe:federico-pepe/push-forward-tethered.git`. Never a plain `github.com` remote.
 - Commits: `Federico P. <6317270+federico-pepe@users.noreply.github.com>`, set in this repo's git config. In a new clone, set it before the first commit.
 - Before any `gh` write: `gh api user --jq .login` must say `federico-pepe`.
-- The repo is private. Do not make it public, or invite anyone, without the owner's word.
+- The repo is public since 2026-12-31. Everything pushed can be read by all, for good: no private data, also not in a commit message. Do not invite anyone without the owner's word.
 
 ## Shared code
 

@@ -65,3 +65,7 @@ What works where: [prototype](docs/prototype-results.md), [hardware layer](docs/
 - [Plan of the host and the add-ons](plans/2026-12-30-phase-4-host.md)
 - [Plan of the messages and the drawing](plans/2026-12-30-phase-3-protocol-drawing.md)
 - [Plan of the prototype](plans/2026-12-29-prototype.md)
+
+## License
+
+[MIT](LICENSE)
