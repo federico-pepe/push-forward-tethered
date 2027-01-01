@@ -449,6 +449,17 @@ $("open-licenses").addEventListener("click", () => {
   });
 });
 
+// At the bottom of the window and of the settings. Both addresses: `may_open` in outside.rs.
+const link = (text, address) =>
+  el("button", { className: "link", title: address, onclick: () => act(() => app.openPage(address)) }, text);
+for (const place of document.querySelectorAll(".about")) {
+  place.append(
+    el("span", null, "This project is not approved, endorsed or supported by Ableton."),
+    el("nav", null,
+      link("GitHub", "https://github.com/federico-pepe/push-forward-tethered"),
+      link("Help on Discord", "https://discord.gg/8y6aYxy9nU")));
+}
+
 let seen = 0;
 async function readLog() {
   const lines = await app.log(seen);

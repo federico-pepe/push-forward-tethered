@@ -82,6 +82,8 @@ Click **Record** and choose a file. A `.gif` always works. If `ffmpeg` is on you
 
 The app looks for a new app and new add-ons at its start. To switch this off, open **Settings**.
 
+At the bottom of the window and of **Settings** are two links: **GitHub** opens the page of the project, and **Help on Discord** opens the place for questions.
+
 **Log** shows what happened. The same lines are in `logs/app.log` in the folder of the app:
 
 | System | Folder |
@@ -107,4 +109,6 @@ Close the window to end the app. The lights of the Push go off, and the Push goe
 | An add-on does not start | The card says why. Often Python or Node.js is missing. More is in **Log** |
 | Other programs do not hear the notes, on Windows | Make a port with loopMIDI. See **MIDI** |
 
-If you ask for help, add the file `logs/app.log`. Look at it before you send it: it can have the name of your user folder in it.
+Ask for help on [Discord](https://discord.gg/8y6aYxy9nU). This project is not approved, endorsed or supported by Ableton, so do not ask Ableton for help with it.
+
+Add the file `logs/app.log`. Look at it before you send it: it can have the name of your user folder in it.

@@ -51,6 +51,26 @@ fn the_page_uses_only_calls_that_are_there() {
 }
 
 #[test]
+fn who_we_are_is_in_the_window_and_in_the_settings() {
+    let page = read("page/index.html");
+    assert_eq!(page.matches("class=\"about\"").count(), 2);
+    let settings = page.split("id=\"settings\"").nth(1).unwrap();
+    let settings = settings.split("</dialog>").next().unwrap();
+    assert!(settings.contains("class=\"about\""));
+    let not_ableton = "This project is not approved, endorsed or supported by Ableton.";
+    let script = read("page/app.js");
+    let readme = read("../../README.md");
+    for text in [
+        not_ableton,
+        "https://github.com/federico-pepe/push-forward-tethered",
+        "https://discord.gg/8y6aYxy9nU",
+    ] {
+        assert!(script.contains(text), "app.js: {text}");
+        assert!(readme.contains(text), "README.md: {text}");
+    }
+}
+
+#[test]
 fn nothing_from_outside_gets_in() {
     for file in [
         "page/index.html",
@@ -70,7 +90,8 @@ fn nothing_from_outside_gets_in() {
             assert!(!text.contains(bad), "{file}: {bad}");
         }
         let addresses = between(&text, "http", "\"");
-        let good = |a: &String| a.starts_with("s://github.com/");
+        let good =
+            |a: &String| a.starts_with("s://github.com/") || a == "s://discord.gg/8y6aYxy9nU";
         assert!(addresses.iter().all(good), "{file}: {addresses:?}");
         assert!(
             file.ends_with("calls.js") || !text.contains("__TAURI__"),

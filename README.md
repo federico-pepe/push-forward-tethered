@@ -2,7 +2,9 @@
 
 An app for macOS, Windows and Linux that runs add-ons on an Ableton Push 2, or on a Push 3 in controller mode. An add-on is a small program that draws the screen, handles the controls and lights the pads: a sequencer, a pointer, a view of an arrangement. It works without Ableton Live, or beside it.
 
-This project is not made or supported by Ableton.
+**This project is not approved, endorsed or supported by Ableton.**
+
+Help: [Discord](https://discord.gg/8y6aYxy9nU). Code and faults: [GitHub](https://github.com/federico-pepe/push-forward-tethered).
 
 ## Get the app
 

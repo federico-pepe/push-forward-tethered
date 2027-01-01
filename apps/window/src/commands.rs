@@ -245,8 +245,8 @@ async fn licenses() -> &'static str {
 
 #[tauri::command]
 async fn open_page(address: String) -> Answer<()> {
-    if !outside::is_github(&address) {
-        return Err(format!("not a page of GitHub: {address}"));
+    if !outside::may_open(&address) {
+        return Err(format!("not a page of GitHub or our Discord: {address}"));
     }
     work(move |_| outside::open(&address)).await
 }

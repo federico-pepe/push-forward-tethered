@@ -8,12 +8,29 @@ For a Mac with Apple Silicon and macOS 11 or newer. There is no app for a Mac wi
 
 **The app has no signature from Apple.** So macOS cannot verify who made it, and blocks it at the first start. You must allow it one time, and again after each update. If a company manages your Mac, it can forbid this. Then you cannot use the app.
 
-1. Open the `.dmg`. Move **PushForward Tethered** to **Applications**.
-2. Open the app from **Applications**. macOS says that it blocks the app. Close the message. Do not move the app to the trash.
-3. Open **System Settings > Privacy & Security**. Near the end of the page, find the line about PushForward Tethered. Click **Open Anyway**.
-4. Give the password of your Mac.
+The pictures are from macOS 15. Other versions can look different.
 
-If you know the terminal, one line does the same as steps 2 to 4:
+1. Open the `.dmg`. Move **PushForward Tethered** to **Applications**.
+
+   <img src="images/macos-1-dmg.png" width="600" alt="The open .dmg with the folder Applications and the app">
+
+2. Open the app from **Applications**. macOS says that it did not open the app. Click **Done**, not **Move to Trash**.
+
+   <img src="images/macos-2-blocked.png" width="260" alt="The message: PushForward Tethered Not Opened">
+
+3. Open **System Settings > Privacy & Security**. Near the end of the page, find the line about PushForward Tethered. Click **Open Anyway**.
+
+   <img src="images/macos-3-settings.png" width="460" alt="The part Security of the settings, with the button Open Anyway">
+
+4. macOS asks again. Click **Open Anyway**. The blue button moves the app to the trash.
+
+   <img src="images/macos-4-open-anyway.png" width="260" alt="The question: Open PushForward Tethered?">
+
+5. Use Touch ID, or click **Use Password...** and give the password of an administrator.
+
+   <img src="images/macos-5-password.png" width="260" alt="The question for Touch ID or a password">
+
+If you know the terminal, one line does the same as steps 2 to 5:
 
     xattr -d com.apple.quarantine "/Applications/PushForward Tethered.app"
 
@@ -65,6 +82,10 @@ To remove these too, delete this folder. The work that you saved in add-ons is i
 ## If you used `push-tethered-app`
 
 The first start copies its add-ons and settings. The old folder does not change, so the old app still works. Do not use both at the same time.
+
+## Help
+
+Ask on [Discord](https://discord.gg/8y6aYxy9nU). This project is not approved, endorsed or supported by Ableton.
 
 ## Compare your file
 

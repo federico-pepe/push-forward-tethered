@@ -49,9 +49,9 @@ If the owner gets an Apple account one day, only `signingIdentity` and three sec
 7. **The Go app gets one last release without programs**: `v0.3.0`. Its update check offers it to all users, and the page says where to go. Then its README says that it is finished. The repo is not deleted, and not archived for the first weeks, so that users can still write to us.
 8. **`feat/audiostat-probe` in the Go app stays behind** (the owner, 2026-12-31): the app does not need its result. The branch is not deleted.
 
-## Where the work stands (2026-12-31)
+## Where the work stands (2027-01-01)
 
-Tasks 1 to 5 are written, and Task 7 but for the pictures of macOS. Not tried yet: all that runs only on GitHub, which is the Windows installer with its test and `release.yml`.
+Tasks 1 to 7 are done. The owner tested the packages from GitHub with a Push 3 on macOS, Windows and Linux Mint, and all worked. After these tests came the line about Ableton and the links to GitHub and Discord, in the window and in the settings. Not tried yet: `release.yml`, which runs only on a tag. Task 8 is open.
 
 What we found on the way:
 
@@ -111,7 +111,7 @@ First, because macOS without a signature is the open risk.
 
 - [x] **Step 1:** `bundle.windows`: `nsis.installMode` `currentUser`, `webviewInstallMode` `downloadBootstrapper`, `installerHooks`. Only `nsis`, no `.msi`.
 - [x] **Step 2:** `NSIS_HOOK_PREINSTALL` and `NSIS_HOOK_PREUNINSTALL`: find the window of the app, send it `WM_CLOSE`, and wait 20 seconds at most until its process is gone. The app needs 6 seconds, and 11 more if it still writes a recording. After that, Tauri's own question comes.
-- [ ] **Step 3:** `tools/package.sh` in the Git Bash of GitHub. After the build, install with `/S`, look that the program is there, uninstall with `/S`, and look that a file in `%AppData%\push-forward-tethered` is still there. Expected: ok on `windows-latest`.
+- [x] **Step 3:** `tools/package.sh` in the Git Bash of GitHub. After the build, install with `/S`, look that the program is there, uninstall with `/S`, and look that a file in `%AppData%\push-forward-tethered` is still there. Expected: ok on `windows-latest`.
 
 ### Task 3: Linux packages
 
@@ -137,23 +137,23 @@ First, because macOS without a signature is the open risk.
 - [x] **Step 1:** `build.yml` uploads what `tools/package.sh` made, not the bare program. The Linux jobs pack in the container of Ubuntu 22.04.
 - [x] **Step 2:** `release.yml`, for tags `v*`. First job: the tag is `v` plus the version, the commit is on `main`, and `CHANGELOG.md` has a part for this version. Then the four builds with all tests and packages, without a cache, `contents: read`. The last job, `contents: write`: `SHA256SUMS`, and `gh release create --draft --verify-tag` (with `--prerelease` if the version has a `-`) with the text from `CHANGELOG.md`. If a draft or a release for this tag is there, it stops.
 - [x] **Step 3:** The text of the release starts with a table: your computer, your file, and what your system will say. For macOS the steps from above.
-- [ ] **Step 4:** Commit and push to a branch, then a build by hand with macOS. Expected: 6 packages.
+- [x] **Step 4:** Commit and push to a branch, then a build by hand with macOS. Expected: 6 packages.
 
 ### Task 6: The owner tests the packages
 
 With the files of Task 5, each one downloaded with a browser, with a Push 3:
 
-- [ ] **macOS:** as in Task 1, Step 5, but from GitHub.
-- [ ] **Windows VM:** install, start from the Start menu, no console window, connect, one add-on. Then install again **while the app runs with the Push connected**. Expected: the lights go off, and after it the app starts with the same add-ons.
-- [ ] **Linux Mint, `.deb`:** remove the old file `/etc/udev/rules.d/99-push-display.rules` first, else it hides a fault of ours. Install with a double click, plug the Push in again. Expected: the screen works at once.
-- [ ] **Linux Mint, `.AppImage`:** without the `.deb` and without the rule. Expected: the card shows the line. After you add it, the screen works.
-- [ ] **A user of the Go app:** on a computer with the settings of the Go app. The owner renames the folder `push-forward-tethered`, starts the app, and puts the folder back after the test. Not with `--folder`: this option copies nothing. Expected: the add-ons and saved patterns are there. On Windows the copy worked already (log of 2026-12-31).
+- [x] **macOS:** as in Task 1, Step 5, but from GitHub.
+- [x] **Windows VM:** install, start from the Start menu, no console window, connect, one add-on. Then install again **while the app runs with the Push connected**. Expected: the lights go off, and after it the app starts with the same add-ons.
+- [x] **Linux Mint, `.deb`:** remove the old file `/etc/udev/rules.d/99-push-display.rules` first, else it hides a fault of ours. Install with a double click, plug the Push in again. Expected: the screen works at once.
+- [x] **Linux Mint, `.AppImage`:** without the `.deb` and without the rule. Expected: the card shows the line. After you add it, the screen works.
+- [x] **A user of the Go app:** on a computer with the settings of the Go app. The owner renames the folder `push-forward-tethered`, starts the app, and puts the folder back after the test. Not with `--folder`: this option copies nothing. Expected: the add-ons and saved patterns are there. On Windows the copy worked already (log of 2026-12-31).
 
 ### Task 7: Documents
 
 **Files:** Create `docs/install.md`, `docs/hardware/{display,lights,midi-input,live,usb-and-safety,push2-and-push3,xport}.md`. Modify `docs/app.md`, `README.md`, `CLAUDE.md`.
 
-- [ ] **Step 1:** `docs/install.md`: one part for each system, with the pictures of Task 1. How to uninstall, and where the settings stay.
+- [x] **Step 1:** `docs/install.md`: one part for each system, with the pictures of Task 1. How to uninstall, and where the settings stay.
 - [x] **Step 2:** From `MANUAL.md` into `docs/app.md`, only what is missing there: record MIDI into Live, an external clock, the MIDI sockets of the Push 3, and problems with their solution. Not the parts about buttons that this app does not have.
 - [x] **Step 3:** From `docs/protocol/` into `docs/hardware/`: what the Push does, with the date and how we know it. Leave out names of Go files and old faults of our own code. Compare each number with `push-map` and `push-tether`. If they differ, the code is right, because the pixels and lights were seen: write the difference into the plan. From `docs/platform/`: the names of MIDI ports on Windows and Linux.
 - [x] **Step 4:** `README.md`: first what it is, a picture, and the download. The terminal and the build come later. "Not made or supported by Ableton" is near the top, as in the Go app. `CLAUDE.md`: how to make a release.
