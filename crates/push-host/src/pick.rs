@@ -43,23 +43,46 @@ pub fn choose_midi(wanted: Option<&str>) -> Result<MidiUnit, Box<dyn Error + Sen
     Ok(unit.ok_or("the Push is gone")?)
 }
 
-/// None: another program has it, `say` tells. Then MIDI alone.
-pub fn open_screen(id: &str, say: impl Fn(String)) -> Result<Option<Screen>, UsbError> {
-    match push_tether::open(id) {
-        Ok(screen) => return Ok(Some(screen)),
-        Err(UsbError::Denied) if cfg!(target_os = "linux") => say(
-            "No right to open the screen. Put this line into /etc/udev/rules.d/99-push-display.rules:
-SUBSYSTEM==\"usb\", ATTR{idVendor}==\"2982\", MODE=\"0666\"
-then: sudo udevadm control --reload-rules && sudo udevadm trigger, and plug the Push in again.
-Going on with MIDI only"
-                .into(),
-        ),
-        Err(UsbError::Busy | UsbError::Denied) => {
-            say("Another program has the screen (is Live open?), going on with MIDI only".into());
-        }
-        Err(e) => return Err(e),
+/// Why a Push is there, but not its screen. Then MIDI alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoScreen {
+    /// Another program has it. Mostly Live.
+    Taken,
+    /// On Linux: the rule for USB is missing. See [`ALLOW`].
+    NotAllowed,
+}
+
+/// One line for a terminal on Linux. The `.deb` brings the same rule.
+pub const ALLOW: &str = "echo 'SUBSYSTEM==\"usb\", ATTR{idVendor}==\"2982\", TAG+=\"uaccess\"' \
+| sudo tee /etc/udev/rules.d/70-pushforward-tethered.rules \
+&& sudo udevadm control --reload-rules \
+&& sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=2982";
+
+fn no_screen(e: UsbError, linux: bool) -> Result<NoScreen, UsbError> {
+    match e {
+        UsbError::Denied if linux => Ok(NoScreen::NotAllowed),
+        UsbError::Busy | UsbError::Denied => Ok(NoScreen::Taken),
+        e => Err(e),
     }
-    Ok(None)
+}
+
+/// `say` tells why there is no screen.
+pub fn open_screen(id: &str, say: impl Fn(String)) -> Result<Result<Screen, NoScreen>, UsbError> {
+    let e = match push_tether::open(id) {
+        Ok(screen) => return Ok(Ok(screen)),
+        Err(e) => e,
+    };
+    let why = no_screen(e, cfg!(target_os = "linux"))?;
+    say(match why {
+        NoScreen::Taken => {
+            "Another program has the screen (is Live open?), going on with MIDI only".into()
+        }
+        NoScreen::NotAllowed => format!(
+            "No right to open the screen, going on with MIDI only. Enter this line in a terminal, \
+             then plug the Push in again:\n{ALLOW}"
+        ),
+    });
+    Ok(Err(why))
 }
 
 #[cfg(test)]
@@ -75,6 +98,22 @@ mod tests {
         assert!(choose(&two, Some("serial:C")).is_err());
         assert_eq!(choose(&two[..1], None), Ok("serial:A".into()));
         assert!(choose(&[], None).is_err());
+    }
+
+    #[test]
+    fn only_linux_asks_for_a_rule() {
+        assert_eq!(no_screen(UsbError::Denied, true), Ok(NoScreen::NotAllowed));
+        assert_eq!(no_screen(UsbError::Busy, true), Ok(NoScreen::Taken));
+        assert_eq!(no_screen(UsbError::Denied, false), Ok(NoScreen::Taken));
+        assert_eq!(no_screen(UsbError::Gone, true), Err(UsbError::Gone));
+    }
+
+    #[test]
+    fn the_package_brings_the_same_rule() {
+        let file = include_str!("../../../apps/window/installer/70-pushforward-tethered.rules");
+        let rule = ALLOW.split('\'').nth(1).unwrap();
+        assert!(file.lines().any(|l| l == rule), "{rule}");
+        assert!(!ALLOW.contains('\n'));
     }
 
     #[test]

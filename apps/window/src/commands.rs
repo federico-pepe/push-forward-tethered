@@ -32,6 +32,7 @@ pub fn all() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
         uninstall,
         set_check,
         log,
+        licenses,
         open_page
     ]
 }
@@ -236,10 +237,16 @@ async fn log(seen: u64) -> Answer<Vec<Line>> {
     work(move |c| Ok(c.log(seen))).await
 }
 
+/// Made by tools/licenses.sh.
+#[tauri::command]
+async fn licenses() -> &'static str {
+    include_str!("../licenses.txt")
+}
+
 #[tauri::command]
 async fn open_page(address: String) -> Answer<()> {
-    if !outside::is_github(&address) {
-        return Err(format!("not a page of GitHub: {address}"));
+    if !outside::may_open(&address) {
+        return Err(format!("not a page of GitHub or our Discord: {address}"));
     }
     work(move |_| outside::open(&address)).await
 }

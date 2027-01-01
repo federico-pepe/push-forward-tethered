@@ -21,6 +21,7 @@
   <button class="later">Not now</button>
 </div>
 <main id="main"></main>
+<footer class="about"></footer>
 
 <dialog id="shop" aria-label="Catalog">
   <header><h2>Catalog</h2><button class="close">Close</button></header>
@@ -37,12 +38,19 @@
   <p class="note"></p>
   <p class="dim">This asks GitHub. It gets no name and no number of your Push.</p>
   <p class="dim" id="version"></p>
+  <div class="row"><button id="open-licenses">Licenses</button></div>
+  <div class="about"></div>
 </dialog>
 
 <dialog id="log" aria-label="Log">
   <header><h2>Log</h2><button class="close">Close</button></header>
   <pre id="lines" tabindex="0"></pre>
   <p class="dim" id="log-file"></p>
+</dialog>
+
+<dialog id="licenses" aria-label="Licenses">
+  <header><h2>Licenses</h2><button class="close">Close</button></header>
+  <pre id="texts" tabindex="0"></pre>
 </dialog>
 
 <dialog id="ask" aria-label="Question">

@@ -172,7 +172,7 @@ fn run(
     user_mode: bool,
 ) -> Done {
     // first the screen: it says whose the lights are
-    let mut screen = open_screen(&id, |line| say(format_args!("{line}")))?;
+    let mut screen = open_screen(&id, |line| say(format_args!("{line}")))?.ok();
     let lights = match &screen {
         Some(_) => Lights::Ours,
         None => Lights::NotOurs,

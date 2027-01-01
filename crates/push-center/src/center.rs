@@ -584,6 +584,7 @@ fn push_view(s: &Slot) -> PushView {
         keep_user_mode: s.how.user_mode,
         in_user_mode: s.state.in_user_mode,
         has_screen: s.state.has_screen,
+        allow: s.state.not_allowed.then(|| push_host::pick::ALLOW.into()),
         has_live: s.state.has_live,
         sockets: (s.model == Model::Push3).then_some(s.how.sockets),
         midi_out: name(OUT),

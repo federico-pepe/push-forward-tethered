@@ -25,6 +25,8 @@ struct World {
     panics: bool,
     /// Sessions end with this fault at once.
     fault: Option<String>,
+    /// No right to open a screen.
+    not_allowed: bool,
     /// Sessions need so long for their end.
     slow: Duration,
 }
@@ -109,6 +111,8 @@ impl Hardware for Made {
             if let Some(why) = &w.fault {
                 return Err(why.clone());
             }
+            state.has_screen = !w.not_allowed;
+            state.not_allowed = w.not_allowed;
             w.lit.push(id.clone());
             w.slow
         };
@@ -255,6 +259,23 @@ impl Drop for Room {
         self.center = None;
         let _ = std::fs::remove_dir_all(&self.path);
     }
+}
+
+#[test]
+fn a_screen_that_we_may_not_open() {
+    let mut r = room();
+    r.made.plug(Model::Push3, "a", P3);
+    r.open();
+    r.until("no Push", |o| o.free.len() == 1);
+    r.c().connect(pair("a", P3), How::default()).unwrap();
+    assert_eq!(r.runs().allow, None);
+    r.c().disconnect(1).unwrap();
+    r.until("it runs on", |o| o.pushes.is_empty());
+    r.made.world().not_allowed = true;
+    r.c().connect(pair("a", P3), How::default()).unwrap();
+    let push = r.runs();
+    assert!(!push.has_screen);
+    assert!(push.allow.unwrap().contains("udevadm"));
 }
 
 fn pair(screen: &str, controls: &str) -> Pair {

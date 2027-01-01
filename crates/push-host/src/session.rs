@@ -4,7 +4,7 @@ use crate::child::lock;
 use crate::desk::{Desk, Say};
 use crate::folder::Folder;
 use crate::host::{BuiltIn, Host, ears};
-use crate::pick::{choose_midi, choose_screen, open_screen, same_push};
+use crate::pick::{NoScreen, choose_midi, choose_screen, open_screen, same_push};
 use crate::wires::{OpenIn, OpenOut, Port, Sounds, our_in, our_out};
 use push_draw::Canvas;
 use push_tether::{In, Lights, MidiUnit, Out, Role, Screen, Surface, UsbError};
@@ -54,8 +54,10 @@ pub struct State {
     pub keep_user_mode: bool,
     /// The Push has said yes.
     pub in_user_mode: bool,
-    /// False: another program has the screen.
+    /// False: another program has the screen, or see `not_allowed`.
     pub has_screen: bool,
+    /// Linux gives us no right to open the screen. See [`crate::pick::ALLOW`].
+    pub not_allowed: bool,
     /// False: in Live Mode, another program has the lights or the controls.
     pub has_live: bool,
     /// So many orders are done.
@@ -123,7 +125,9 @@ pub fn run(
     let controls = choose_midi(options.midi.as_deref())?;
     same_push(unit.model, controls.model)?;
     // first the screen: it says whose the lights are
-    let mut screen = open_screen(&unit.id, |line| say(line))?;
+    let screen = open_screen(&unit.id, |line| say(line))?;
+    let not_allowed = matches!(screen, Err(NoScreen::NotAllowed));
+    let mut screen = screen.ok();
     let lights = match &screen {
         Some(_) => Lights::Ours,
         None => Lights::NotOurs,
@@ -133,6 +137,7 @@ pub fn run(
     let surface = Surface::open(&controls, lights, move |event| hear.push(event))?;
     let first = State {
         has_screen: screen.is_some(),
+        not_allowed,
         has_live: surface.has_live() && screen.is_some(),
         ..State::default()
     };

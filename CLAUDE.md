@@ -81,7 +81,24 @@ How they work: [phase 7 plan](plans/2026-12-31-phase-7-catalog-tools.md). For us
 - The lights go off on each way out. After a change there: `tools/ways-out.sh` (macOS, opens windows for some seconds).
 - The page: `calls.js` is the only file that knows Tauri. No `innerHTML`, no address of the internet. Text of others goes in as text.
 - `rfd`, not `tauri-plugin-dialog`: its versions need another GTK or a newer Rust.
-- Checks on a Mac for other systems: `tools/check-windows.sh`, `tools/linux.sh` (Docker). `tools/app.sh` makes a folder that the Finder starts.
+- Checks on a Mac for other systems: `tools/check-windows.sh`, `tools/linux.sh` (Docker). `tools/package.sh` builds and packs the app for this system into `dist/`.
+
+## Packages and releases
+
+`tools/package.sh` makes the packages, at home and on GitHub in the same way. For users: [docs/install.md](docs/install.md). Plan: [phase 9](plans/2026-12-31-phase-9-release.md). Rules:
+
+- **Only the owner pushes a tag and publishes.** `release.yml` runs on a tag `v*` and ends with a draft. A published release is offered to all who have the app.
+- To make one: the version in `[workspace.package]` of `Cargo.toml`, a part for it in `CHANGELOG.md` with its date, `cargo check` for `Cargo.lock`, merge, then the tag on `main`. `tools/release-text.sh VERSION` shows the text.
+- After each change of `Cargo.lock`: `tools/licenses.sh`, and commit `apps/window/licenses.txt`. A release stops if it is old. A new license stops the script: read it, then add it to `about.toml`.
+- Linux packages come from a container of Ubuntu 22.04: `UBUNTU=22.04 OUT=dist SHELL_CMD='tools/package.sh /out' tools/linux.sh`. Then `tools/test-linux-packages.sh`. A newer system would shut out Debian 12 and Mint 21.
+- The `.deb` needs `libasound2t64 | libasound2`, in this order. With `libasound2` alone, Ubuntu 24.04 takes a stand-in without MIDI (seen on 2026-12-31).
+- Tauri downloads the tools for the `.AppImage` itself. One of them has no fixed version (`linuxdeploy-plugin-appimage`, "continuous").
+- The Windows installer closes a running app first, so that the lights go off (`apps/window/installer/hooks.nsh`). `tools/test-installer.sh` tests it, on GitHub only.
+- No installer touches the folder with the add-ons and settings of the user.
+
+## Hardware notes
+
+[docs/hardware](docs/hardware/README.md) says what a Push does, with the date and how we know it. A new measurement goes there. If it differs from the code, look at a real Push again before you change either.
 
 ## Helpers for add-ons
 

@@ -155,6 +155,7 @@ function mode(p) {
   if (p.phase === "starting") return "starts";
   if (p.phase === "ending") return "ends";
   if (p.keep_user_mode && !p.in_user_mode) return "Live has it. Press User on the Push";
+  if (p.allow) return "no screen: Linux does not allow it yet";
   if (!p.has_screen) return "no screen: another program has it, or see Log";
   if (!p.has_live && !p.keep_user_mode) return "another program has the lights or the pads. User Mode helps";
   return p.in_user_mode ? "User Mode" : "";
@@ -174,6 +175,7 @@ function pushCard(p) {
       el("button", { key: `web${n}`, disabled: !p.mirror, title: p.mirror ?? "", onclick: () => act(() => app.openMirror(n)) }, "Open in browser"),
       el("button", { key: `off${n}`, className: "away", disabled: busy, onclick: () => act(() => app.disconnect(n)) }, "Disconnect")),
     screenOf(n, name),
+    p.allow && allow(p.allow, n),
     p.failed && el("p", { className: "bad" }, `${p.failed.name} does not run: ${p.failed.why}`),
     el("div", { className: "row" },
       el("label", { title: "Live and add-ons can then run together. User on the Push changes sides" },
@@ -184,6 +186,21 @@ function pushCard(p) {
       el("summary", { key: `list${n}` }, "Add-ons"),
       el("ul", null, now.addons.map((a) => addonRow(p, a, busy)))),
     now.unusable.map((why) => el("p", { className: "dim" }, "Not usable: ", why)));
+}
+
+// On Linux without our .deb.
+function allow(line, n) {
+  const text = el("textarea", { key: `allow${n}`, className: "code", rows: 4, readOnly: true, value: line, "aria-label": "Line for a terminal" });
+  const copy = () =>
+    act(async () => {
+      text.select();
+      // the clipboard of the page is not there in each WebKitGTK
+      if (!document.execCommand("copy")) await navigator.clipboard.writeText(line);
+    }, "Copied");
+  return el("div", null,
+    el("p", null, "To use the screen, enter this line in a terminal. It asks for your password. Then plug the Push in again."),
+    text,
+    el("button", { key: `copy${n}`, onclick: copy }, "Copy"));
 }
 
 function midi(p, busy) {
@@ -424,6 +441,24 @@ $("new-app").querySelector(".later").addEventListener("click", () => {
   dismissed = true;
   $("new-app").hidden = true;
 });
+
+$("open-licenses").addEventListener("click", () => {
+  $("licenses").showModal();
+  act(async () => {
+    $("texts").textContent ||= await app.licenses();
+  });
+});
+
+// At the bottom of the window and of the settings. Both addresses: `may_open` in outside.rs.
+const link = (text, address) =>
+  el("button", { className: "link", title: address, onclick: () => act(() => app.openPage(address)) }, text);
+for (const place of document.querySelectorAll(".about")) {
+  place.append(
+    el("span", null, "This project is not approved, endorsed or supported by Ableton."),
+    el("nav", null,
+      link("GitHub", "https://github.com/federico-pepe/push-forward-tethered"),
+      link("Help on Discord", "https://discord.gg/8y6aYxy9nU")));
+}
 
 let seen = 0;
 async function readLog() {
