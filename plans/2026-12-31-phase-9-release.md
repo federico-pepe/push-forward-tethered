@@ -51,7 +51,7 @@ If the owner gets an Apple account one day, only `signingIdentity` and three sec
 
 ## Where the work stands (2027-01-01)
 
-Tasks 1 to 7 are done. The owner tested the packages from GitHub with a Push 3 on macOS, Windows and Linux Mint, and all worked. After these tests came the line about Ableton and the links to GitHub and Discord, in the window and in the settings. Not tried yet: `release.yml`, which runs only on a tag. Task 8 is open.
+Tasks 1 to 7 are done. The owner tested the packages from GitHub with a Push 3 on macOS, Windows and Linux Mint, and all worked. After these tests came the line about Ableton and the links to GitHub and Discord, in the window and in the settings. `v0.1.0-beta` is published since 2027-01-01, from the draft of `release.yml`. A test app with version 0.0.9-beta showed it and opened the right page. Open: the switch of the Go app and the roadmap (Task 8, Steps 5 and 6).
 
 What we found on the way:
 
@@ -160,10 +160,10 @@ With the files of Task 5, each one downloaded with a browser, with a Push 3:
 
 ### Task 8: Release and switch
 
-- [ ] **Step 1:** All tests on four systems, clippy, `cargo fmt --check`. One review of the whole branch by a fresh reviewer, if the owner agrees. Pull request, and merge after the owner's word.
-- [ ] **Step 2: The owner:** tags `v0.1.0-beta` on `main` and pushes the tag. The workflow makes the draft.
-- [ ] **Step 3:** Compare the files of the draft with `SHA256SUMS`, and start each package once more. **The owner publishes.**
-- [ ] **Step 4:** Start a build with version 0.0.9-beta made for this test (a final version hears only of final ones). Expected: it offers 0.1.0-beta, and the button opens the right page.
+- [x] **Step 1:** All tests on four systems, clippy, `cargo fmt --check`. One review of the whole branch by a fresh reviewer, if the owner agrees. Pull request, and merge after the owner's word. Done without the fresh reviewer.
+- [x] **Step 2: The owner:** tags `v0.1.0-beta` on `main` and pushes the tag. The workflow makes the draft.
+- [x] **Step 3:** Compare the files of the draft with `SHA256SUMS`, and start each package once more. **The owner publishes.**
+- [x] **Step 4:** Start a build with version 0.0.9-beta made for this test (a final version hears only of final ones). Expected: it offers 0.1.0-beta, and the button opens the right page.
 - [ ] **Step 5:** In `push-tethered-app`, by pull request: the README says that the app is finished and where the new one is, and `MANUAL.md` starts with the same line. Its own workflow makes a release with programs from each tag, so the owner makes `v0.3.0` in the browser from a tag that does not start it, or we take the `release` job out first. Expected: the Go app 0.2.8 shows the new version, and its button opens our page.
 - [ ] **Step 6:** Roadmap: phase 9 is done.
 

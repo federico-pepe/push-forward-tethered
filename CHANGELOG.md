@@ -2,6 +2,10 @@
 
 The versions of PushForward Tethered. The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- The line about a new version has a yellow background.
+
 ## [0.1.0-beta] - 2027-01-01
 
 The first version. It replaces `push-tethered-app` 0.2.8.
